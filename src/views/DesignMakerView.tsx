@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Circle, Download, FlipHorizontal2, ImagePlus, Layers, Settings2, Square, Trash2, Type, Copy, Lock, Unlock, MoreHorizontal, Sparkles } from "lucide-react";
+import { ChevronDown, ChevronUp, Circle, Download, FlipHorizontal2, ImagePlus, Layers, Settings2, Square, Trash2, Type, Copy, Lock, Unlock, MoreHorizontal, Sparkles, Undo2, Redo2, History } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { SampleNotice } from "../components/SampleNotice";
@@ -7,6 +7,7 @@ import { EditorGuide } from "../components/EditorGuide";
 import { DesignAsset } from "../types";
 import { clampNumber, DesignObject, renderDesignSvg, resizeDesign } from "../lib/designEditor";
 
+type DesignSnapshot = { objects: DesignObject[]; width: number; height: number; background: string; label: string };
 type Props = { allAssets: DesignAsset[]; onBack: () => void; requestedReferenceId?: string; openDesignRequest?: number; initialStage?: "brief" | "edit"; visible?: boolean };
 const DESIGN_BRIEF_GUIDE = [
   { title: "작업 크기 정하기", description: "왼쪽 ‘요청’에서 가로와 세로 크기를 정하고 적용해 주세요." },
@@ -69,6 +70,39 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   const [objectMenu, setObjectMenu] = useState<"more" | "fonts" | null>(null);
   const [clipboard, setClipboard] = useState<DesignObject | null>(null);
   const [styleClipboard, setStyleClipboard] = useState<DesignObject | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [, refreshHistory] = useState(0);
+  const history = useRef<DesignSnapshot[]>([{ objects, width, height, background, label: "처음 상태" }]);
+  const historyIndex = useRef(0);
+  const historyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const currentSnapshot = useRef({ objects, width, height, background });
+  currentSnapshot.current = { objects, width, height, background };
+  const recordHistory = () => {
+    if (historyTimer.current) { clearTimeout(historyTimer.current); historyTimer.current = null; }
+    const next = currentSnapshot.current, previous = history.current[historyIndex.current];
+    if (next.objects === previous.objects && next.width === previous.width && next.height === previous.height && next.background === previous.background) return;
+    const label = next.objects.length < previous.objects.length ? "개체 삭제" : next.objects.length > previous.objects.length ? "개체 추가" : next.width !== previous.width || next.height !== previous.height ? "작업 크기 변경" : next.background !== previous.background ? "배경 변경" : "개체 편집";
+    const items = [...history.current.slice(0, historyIndex.current + 1), { ...next, label }].slice(-40);
+    history.current = items; historyIndex.current = items.length - 1; refreshHistory(value => value + 1);
+  };
+  const goToHistory = (index: number) => {
+    if (historyTimer.current) { clearTimeout(historyTimer.current); historyTimer.current = null; }
+    const item = history.current[index]; if (!item) return;
+    historyIndex.current = index; currentSnapshot.current = item;
+    setObjects(item.objects); setWidth(item.width); setHeight(item.height); setDraftWidth(String(item.width)); setDraftHeight(String(item.height)); setBackground(item.background);
+    setSelectedId(previous => item.objects.some(object => object.id === previous) ? previous : null); setObjectMenu(null); refreshHistory(value => value + 1);
+  };
+  const undo = () => { recordHistory(); if (historyIndex.current > 0) goToHistory(historyIndex.current - 1); };
+  const redo = () => { recordHistory(); if (historyIndex.current < history.current.length - 1) goToHistory(historyIndex.current + 1); };
+  useEffect(() => {
+    const capture = () => { if (drag.current || resizeDrag.current) { historyTimer.current = setTimeout(capture, 350); return; } recordHistory(); };
+    historyTimer.current = setTimeout(capture, 350);
+    return () => { if (historyTimer.current) clearTimeout(historyTimer.current); historyTimer.current = null; };
+  }, [objects, width, height, background]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { const target = event.target as HTMLElement | null; if (!visible || stage !== "edit" || cropId || target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName || "")) return; if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); event.shiftKey ? redo() : undo(); } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); redo(); } };
+    window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
+  });
   const selected = objects.find(object => object.id === selectedId);
   const cropTarget = objects.find(object => object.id === cropId);
   useEffect(() => { if (openDesignRequest && requestedReferenceId) setReferenceId(requestedReferenceId); }, [openDesignRequest, requestedReferenceId]);
@@ -103,7 +137,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     setSelectedId(id); setObjectMenu(null); setToolPanel("properties");
   };
   const toggleLock = () => { if (!selected) return; setObjects(current => current.map(object => object.id === selected.id ? { ...object, locked: !object.locked } : object)); setObjectMenu(null); };
-  const deleteObject = () => { if (!selected || selected.locked || !window.confirm("선택한 요소를 삭제할까요? 삭제한 내용은 되돌릴 수 없습니다.")) return; setObjects(current => current.filter(object => object.id !== selected.id)); setSelectedId(null); setObjectMenu(null); };
+  const deleteObject = () => { if (!selected || selected.locked) return; recordHistory(); setObjects(current => current.filter(object => object.id !== selected.id)); setSelectedId(null); setObjectMenu(null); setMessage("개체를 삭제했어요. 되돌리기로 복원할 수 있어요."); };
   const applyCopiedStyle = () => {
     if (!selected || !styleClipboard || selected.kind !== styleClipboard.kind || selected.locked) return;
     const { color, fontSize, fontWeight, fontFamily, cornerRadius } = styleClipboard;
@@ -261,7 +295,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
         </div>
       </aside>
       <section className="maker-work" aria-label="디자인 캔버스">
-        <div className="maker-work-head"><div><strong>작업 화면</strong><span>{width} × {height} px</span></div><div className="editor-heading-actions"><EditorGuide guideId="design-edit" steps={DESIGN_EDIT_GUIDE} active={visible && stage === "edit"}/><button type="button" className="btn btn-primary" onClick={exportPng} disabled={busy || isLoadingImage}><Download size={16}/>{busy ? "저장 중" : "PNG 저장"}</button></div></div>
+        <div className="maker-work-head"><div><strong>작업 화면</strong><span>{width} × {height} px</span></div><div className="editor-heading-actions"><div className="maker-history-controls"><button type="button" title="되돌리기 (Ctrl/⌘+Z)" aria-label="되돌리기" onClick={undo} disabled={historyIndex.current === 0 && objects === history.current[0].objects && width === history.current[0].width && height === history.current[0].height && background === history.current[0].background}><Undo2 size={17}/></button><button type="button" title="다시 실행 (Ctrl/⌘+Shift+Z)" aria-label="다시 실행" onClick={redo} disabled={historyIndex.current >= history.current.length - 1}><Redo2 size={17}/></button><button type="button" title="편집 내역" aria-label="편집 내역" aria-expanded={historyOpen} onClick={() => { recordHistory(); setHistoryOpen(value => !value); }}><History size={17}/></button>{historyOpen && <div className="maker-history-menu"><strong>편집 내역</strong><p>최근 40개 상태 · 새로고침하면 사라져요</p>{history.current.map((entry, index) => <button type="button" key={index} className={index === historyIndex.current ? "active" : ""} onClick={() => { goToHistory(index); setHistoryOpen(false); }}><span>{entry.label}</span>{index === historyIndex.current && <small>현재</small>}</button>)}</div>}</div><EditorGuide guideId="design-edit" steps={DESIGN_EDIT_GUIDE} active={visible && stage === "edit"}/><button type="button" className="btn btn-primary" onClick={exportPng} disabled={busy || isLoadingImage}><Download size={16}/>{busy ? "저장 중" : "PNG 저장"}</button></div></div>
         <div className="maker-canvas-wrap"><div className="maker-artboard"><svg ref={svgRef} className="maker-svg" role="img" aria-label="디자인 편집 캔버스. 요소를 선택하거나 끌어서 이동할 수 있습니다." width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ background }} onPointerDown={event => { if (event.target === event.currentTarget) setSelectedId(null); setObjectMenu(null); }} onPointerMove={event => { const p = point(event); if (resizeDrag.current) { const active = resizeDrag.current; const factor = clampNumber(Math.hypot(p.x - active.cx, p.y - active.cy) / active.startDistance, Math.max(10 / active.width, 10 / active.height), Math.min(8192 / active.width, 8192 / active.height)); setObjects(current => current.map(object => object.id === active.id ? { ...object, width: active.width * factor, height: active.height * factor } : object)); return; } if (!drag.current) return; const active = drag.current; setObjects(current => current.map(object => object.id === active.id ? { ...object, x: clampNumber(p.x - active.dx, 0, width), y: clampNumber(p.y - active.dy, 0, height) } : object)); }} onPointerUp={() => { drag.current = null; resizeDrag.current = null; }} onPointerCancel={() => { drag.current = null; resizeDrag.current = null; }}>
           {objects.map(object => <g key={object.id} transform={`translate(${object.x} ${object.y}) rotate(${object.rotation}) scale(${object.flipped ? -1 : 1} 1)`} role="button" tabIndex={0} aria-label={`${objectName(object)} 선택`} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedId(object.id); setToolPanel("properties"); } }} onPointerDown={event => { event.stopPropagation(); const svg = svgRef.current; if (!svg) return; const bounds = svg.getBoundingClientRect(); const x = (event.clientX - bounds.left) * width / bounds.width, y = (event.clientY - bounds.top) * height / bounds.height; if (!object.locked) drag.current = { id: object.id, dx: x - object.x, dy: y - object.y }; setObjectMenu(null); setSelectedId(object.id); setToolPanel("properties"); svg.setPointerCapture(event.pointerId); }} style={{ cursor: "move" }}>
             {object.kind === "rect" && <rect x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} rx={Math.max(0, Math.min(object.cornerRadius ?? 0, object.width / 2, object.height / 2))} fill={object.color}/>}
@@ -300,7 +334,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
           {selected.kind !== "image" && <label className="maker-color">색상<input type="color" value={selected.color} onChange={event => change({ color: event.target.value })}/><span>{selected.color.toUpperCase()}</span></label>}
           <div className="maker-divider"/>
           <div className="maker-prop-grid">{numeric("가로 위치", selected.x, "x", 0, width)}{numeric("세로 위치", selected.y, "y", 0, height)}{selected.kind !== "text" && numeric("너비", selected.width, "width", 10, 8192)}{selected.kind !== "text" && numeric("높이", selected.height, "height", 10, 8192)}{numeric("회전", selected.rotation, "rotation", -360, 360)}</div>
-          <div className="maker-actions"><button type="button" className="maker-outline" onClick={() => change({ flipped: !selected.flipped })} aria-pressed={selected.flipped}><FlipHorizontal2 size={16}/> 좌우 반전</button><button type="button" className="maker-outline" onClick={() => shiftLayer(1)} disabled={objects[objects.length - 1]?.id === selected.id}><ChevronUp size={16}/> 앞으로</button><button type="button" className="maker-outline" onClick={() => shiftLayer(-1)} disabled={objects[0]?.id === selected.id}><ChevronDown size={16}/> 뒤로</button><button type="button" className="maker-outline maker-delete" onClick={() => { if (!window.confirm("선택한 요소를 삭제할까요? 삭제한 내용은 되돌릴 수 없습니다.")) return; setObjects(current => current.filter(object => object.id !== selected.id)); setSelectedId(null); }}><Trash2 size={16}/> 삭제</button></div>
+          <div className="maker-actions"><button type="button" className="maker-outline" onClick={() => change({ flipped: !selected.flipped })} aria-pressed={selected.flipped}><FlipHorizontal2 size={16}/> 좌우 반전</button><button type="button" className="maker-outline" onClick={() => shiftLayer(1)} disabled={objects[objects.length - 1]?.id === selected.id}><ChevronUp size={16}/> 앞으로</button><button type="button" className="maker-outline" onClick={() => shiftLayer(-1)} disabled={objects[0]?.id === selected.id}><ChevronDown size={16}/> 뒤로</button><button type="button" className="maker-outline maker-delete" onClick={deleteObject}><Trash2 size={16}/> 삭제</button></div>
           <p className="maker-note">위치는 요소 중심을 기준으로 합니다.</p></fieldset>
         </>}
         <div className="maker-divider"/><label className="maker-color">배경색<input type="color" value={background} onChange={event => setBackground(event.target.value)}/><span>{background.toUpperCase()}</span></label>

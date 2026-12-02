@@ -52,3 +52,13 @@
 .maker-floating-group span { flex: 1; }
 .maker-floating-group button { border: 1px solid #e3e0dc; border-radius: 6px; background: white; padding: 5px; cursor: pointer; }
 .maker-properties-fields { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+.maker-history-controls { position: relative; display: inline-flex; align-items: center; padding: 3px; border: 1px solid #e3e0dc; border-radius: 9px; background: white; }
+.maker-history-controls > button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 6px; background: transparent; color: #444; cursor: pointer; }
+.maker-history-controls > button:hover:not(:disabled) { background: #eef4ff; color: #246bfd; }
+.maker-history-controls > button:disabled { opacity: .3; cursor: not-allowed; }
+.maker-history-menu { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: 220px; max-height: 300px; overflow-y: auto; padding: 12px; border: 1px solid #e3e0dc; border-radius: 10px; background: white; box-shadow: 0 5px 18px #19191924; }
+.maker-history-menu strong { font-size: 14px; }
+.maker-history-menu p { margin: 5px 0 8px; color: #777; font-size: 11px; }
+.maker-history-menu > button { display: flex; width: 100%; justify-content: space-between; padding: 8px; border: 0; border-radius: 6px; background: white; font-size: 12px; text-align: left; cursor: pointer; }
+.maker-history-menu > button:hover, .maker-history-menu > button.active { background: #eef4ff; color: #246bfd; }
