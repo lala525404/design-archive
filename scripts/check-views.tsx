@@ -13,7 +13,7 @@ import { UploadView } from "../src/views/UploadView";
 import { PromptStudioView } from "../src/views/PromptStudioView";
 import { DesignMakerView, makeDesignSample, makeDesignSampleOriginal } from "../src/views/DesignMakerView";
 import { EditorGuide } from "../src/components/EditorGuide";
-import { renderDesignSvg, resizeDesign, snapPosition, shapePath, rectanglePath } from "../src/lib/designEditor";
+import { renderDesignSvg, resizeDesign, snapPosition, shapePath, rectanglePath, defaultShapeSize } from "../src/lib/designEditor";
 import { CourseSlidePreview, courseSlideClassName, makeSampleSlides, makeTemplateSlide, sampleProgressAt, showSampleJobIndicator, slideTemplates, toggleReference } from "../src/views/CourseStudioView";
 import { LicenseManagementView } from "../src/views/LicenseManagementView";
 import { NamingRuleView } from "../src/views/NamingRuleView";
@@ -47,6 +47,8 @@ assert.deepEqual([sampleProgressAt(0), sampleProgressAt(4000), sampleProgressAt(
 assert.equal(showSampleJobIndicator(true, "complete"), false, "Do not show a redundant sample button inside the course tool");
 assert.equal(showSampleJobIndicator(false, "complete"), true, "Completed sample remains accessible from other menus");
 assert.equal(showSampleJobIndicator(false, "idle"), false, "Do not show an indicator without a sample");
+assert.equal(defaultShapeSize(1200, 675), 202.5, "New shapes use a common width and height on landscape canvases");
+assert.equal(defaultShapeSize(400, 1600), 88, "New shapes fit portrait canvases without distortion");
 const cornerRect = { width: 100, height: 60, cornerRadii: [2, 4, 6, 8] as [number, number, number, number] };
 const cornerPath = rectanglePath(cornerRect);
 assert.ok(cornerPath.includes("M -48 -30") && cornerPath.includes("H 46") && cornerPath.includes("H -42"), "Each rectangle corner has an independent radius");

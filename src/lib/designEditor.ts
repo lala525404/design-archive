@@ -14,6 +14,8 @@ export function rectanglePath(object: Pick<DesignObject, "width" | "height" | "c
   const l = -w / 2, r = w / 2, t = -h / 2, b = h / 2;
   return `M ${l + tl} ${t} H ${r - tr} Q ${r} ${t} ${r} ${t + tr} V ${b - br} Q ${r} ${b} ${r - br} ${b} H ${l + bl} Q ${l} ${b} ${l} ${b - bl} V ${t + tl} Q ${l} ${t} ${l + tl} ${t} Z`;
 }
+export const defaultShapeSize = (width: number, height: number) => Math.min(width * 0.22, height * 0.3);
+
 export type ShapeKind = "flower" | "star" | "triangle" | "hexagon" | "heart";
 export function shapePath(kind: ShapeKind, width: number, height: number): string {
   if (kind === "heart") return `M 0 ${height * .44} C ${-width * .55} ${height * .08}, ${-width * .58} ${-height * .44}, ${-width * .25} ${-height * .44} C ${-width * .10} ${-height * .44}, 0 ${-height * .30}, 0 ${-height * .22} C 0 ${-height * .30}, ${width * .10} ${-height * .44}, ${width * .25} ${-height * .44} C ${width * .58} ${-height * .44}, ${width * .55} ${height * .08}, 0 ${height * .44} Z`;

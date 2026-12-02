@@ -5,7 +5,7 @@ import { DesignThumbnail } from "../components/DesignThumbnail";
 import { SampleNotice } from "../components/SampleNotice";
 import { EditorGuide } from "../components/EditorGuide";
 import { DesignAsset } from "../types";
-import { clampNumber, DesignObject, renderDesignSvg, resizeDesign, shapePath, snapPosition, rectanglePath, ShapeKind } from "../lib/designEditor";
+import { clampNumber, DesignObject, renderDesignSvg, resizeDesign, shapePath, snapPosition, rectanglePath, defaultShapeSize, ShapeKind } from "../lib/designEditor";
 
 type DesignSnapshot = { objects: DesignObject[]; width: number; height: number; background: string; label: string };
 type Props = { allAssets: DesignAsset[]; onBack: () => void; requestedReferenceId?: string; openDesignRequest?: number; initialStage?: "brief" | "edit"; visible?: boolean };
@@ -196,7 +196,8 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   const add = (kind: DesignObject["kind"], imageData?: string, imageRatio = 1) => {
     const id = `added-${nextId.current++}`;
     const imageW = Math.min(width * 0.45, height * 0.45 * imageRatio);
-    const w = kind === "image" ? imageW : width * (kind === "text" ? 0.55 : 0.22), h = kind === "image" ? imageW / imageRatio : height * (kind === "text" ? 0.16 : 0.3);
+    const shapeSize = defaultShapeSize(width, height);
+    const w = kind === "image" ? imageW : kind === "text" ? width * 0.55 : shapeSize, h = kind === "image" ? imageW / imageRatio : kind === "text" ? height * 0.16 : shapeSize;
     setObjects(current => [...current, { id, kind, x: width / 2, y: height / 2, width: w, height: h, rotation: 0, flipped: false, color: kind === "text" ? "#191919" : "#A9D3FF", ...(kind === "text" ? { text: "텍스트를 입력하세요", fontSize: Math.min(width, height) * 0.07, fontWeight: 700 } : {}), ...(imageData ? { imageData, originalImageData: imageData, originalImageRatio: imageRatio } : {}) }]);
     setSelectedId(id);
     setToolPanel("properties");
