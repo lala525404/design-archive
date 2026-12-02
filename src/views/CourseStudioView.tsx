@@ -1,3 +1,4 @@
+import { COURSE_FILE_TYPES, importCourseText } from "../lib/courseImport";
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, FileText, Plus, Printer, SlidersHorizontal, Trash2, Upload, Search, X } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
@@ -8,7 +9,7 @@ import { DesignAsset } from "../types";
 
 type SlideVariant = "cover" | "contents" | "section" | "body" | "table";
 const COURSE_PREVIEW_GUIDE = [
-  { title: "교안 파일 선택", description: "왼쪽 ‘교안’에서 기획 교안을 선택하세요. 현재 파일 분석은 준비 중입니다." },
+  { title: "교안 파일 선택", description: "왼쪽 ‘교안’에서 기획 교안을 선택하세요. 파일에서 읽은 텍스트를 미리보기에서 확인할 수 있어요." },
   { title: "참고 디자인 고르기", description: "‘참고’에서 아카이브 작업을 최대 3개까지 선택할 수 있어요." },
   { title: "원하는 방향 적기", description: "‘요청’에서 반영할 점과 제외할 점을 적어요. 샘플 버튼으로 화면 흐름도 살펴볼 수 있습니다." },
 ];
@@ -95,27 +96,46 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   const [sourceError, setSourceError] = useState("");
   const [draggingSource, setDraggingSource] = useState(false);
   const sourceDragDepth = useRef(0);
-  const sourceExtensions = ".ppt,.pptx,.pdf,.doc,.docx,.txt";
+  const [sourceBusy, setSourceBusy] = useState(false);
+  const importRequest = useRef(0);
 
-  const selectSourceFiles = (files: FileList | null) => {
+  const selectSourceFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     if (files.length !== 1) {
       setSourceError("교안 파일을 한 번에 하나만 추가해 주세요.");
       return;
     }
     const file = files[0];
-    if (!sourceExtensions.split(",").includes(file.name.slice(file.name.lastIndexOf(".")).toLowerCase())) {
-      setSourceError("PPT, PPTX, PDF, Word 또는 TXT 파일을 추가해 주세요.");
+    if (!COURSE_FILE_TYPES.split(",").includes(file.name.slice(file.name.lastIndexOf(".")).toLowerCase())) {
+      setSourceError("PPTX, PDF, DOCX 또는 TXT 파일을 추가해 주세요. 이전 형식의 PPT·DOC는 새 형식으로 변환해 주세요.");
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
       setSourceError("20MB 이하의 파일을 추가해 주세요.");
       return;
     }
+    if ((sourceFile || samplePreview || manualStarted) && !window.confirm("새 파일의 내용으로 현재 교안을 바꿀까요?")) return;
+    const request = ++importRequest.current;
     setSourceError("");
-    setSampleSource(false);
-    setSourceFile(file);
-    setOpenSection("reference");
+    setSourceBusy(true);
+    try {
+      const content = await importCourseText(file);
+      if (request !== importRequest.current) return;
+      onResetSample?.();
+      setSampleSource(false);
+      setSamplePreview(false);
+      setSourceFile(file);
+      setSlides(content.map((page, index) => ({ ...page, id: index + 1, layout: "basic" })));
+      setCurrentId(1);
+      setManualStarted(true);
+      setOpenSection("reference");
+    } catch (error) {
+      if (request !== importRequest.current) return;
+      const message = error instanceof Error && /[가-힣]/.test(error.message) ? error.message : "내용을 읽지 못했어요. 파일 형식이나 암호 설정을 확인해 주세요.";
+      setSourceError(message);
+    } finally {
+      if (request === importRequest.current) setSourceBusy(false);
+    }
   };
   const [search, setSearch] = useState("");
   const [referencePage, setReferencePage] = useState(0);
@@ -151,6 +171,8 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   const loadSample = () => {
     const hasWork = Boolean(sourceFile || sampleSource || referenceIds.length || instructions.trim() || exclusions.trim() || slides.some(slide => slide.title.trim() || slide.body.trim()));
     if (hasWork && !window.confirm("현재 선택하고 작성한 내용이 샘플로 바뀝니다. 샘플을 불러올까요?")) return;
+    importRequest.current++;
+    setSourceBusy(false);
     onResetSample?.();
     setSourceFile(null);
     setSourceError("");
@@ -241,14 +263,14 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
               <Upload size={18} aria-hidden="true"/>
               <span>{sourceFile || sampleSource ? "파일 다시 선택" : "교안 파일 선택"}</span>
               <small>{draggingSource ? "여기에 파일을 놓으세요" : "파일을 여기로 끌어다 놓을 수도 있어요"}</small>
-              <input type="file" aria-label="교안 파일 선택" accept={sourceExtensions} onChange={event => {
+              <input type="file" aria-label="교안 파일 선택" accept={COURSE_FILE_TYPES} onChange={event => {
                 selectSourceFiles(event.currentTarget.files);
                 event.currentTarget.value = "";
               }}/>
             </label>
             {sampleSource && <div className="sample-source"><strong>샘플 기획 내용</strong><p>고객 응대의 기본: 고객의 말을 끝까지 듣고 문의 내용을 정확히 확인한다. 고객 응대는 공감, 확인, 안내의 3단계로 진행한다.</p><small>사용 흐름을 보여주기 위한 예시 내용이며, 실제 업로드된 파일이 아닙니다.</small></div>}
-            {sourceFile && <div className="source-file"><FileText size={16}/><span>{sourceFile.name}</span><button type="button" onClick={() => setSourceFile(null)} aria-label="선택 파일 제거"><X size={16}/></button></div>}
-            <p className="brief-hint">PPT·PDF·Word·텍스트 파일 선택 가능 · 최대 20MB<br/>파일은 브라우저에서 선택되며, 교안 내용 가져오기는 준비 중입니다.</p><p role="status" className="course-error">{sourceError}</p>
+            {sourceFile && <div className="source-file"><FileText size={16}/><span>{sourceFile.name}</span></div>}
+            <p className="brief-hint">PPTX·PDF·DOCX·TXT · 최대 20MB<br/>텍스트를 가져와 교안으로 구성해요.</p><p role="status" className="course-error">{sourceBusy ? "교안 내용을 읽는 중이에요…" : sourceError}</p>
             </div>
           </div>
           <div className="brief-section">
@@ -276,15 +298,19 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
           <button type="button" className="btn btn-primary course-pending" disabled>AI 교안 만들기 · 연결 준비 중</button><p className="brief-hint">선택한 레퍼런스의 등록 색상은 미리보기에서 적용할 수 있어요. 제작 요청 자동 반영은 준비 중입니다.</p>
         </section>
         <section className="course-design-stage" aria-label="디자인 방향 미리보기">
-          <div className="course-panel-heading"><div><span className="course-overline">디자인 방향</span><h2>미리보기</h2></div><div className="editor-heading-actions"><EditorGuide guideId="course-preview" steps={COURSE_PREVIEW_GUIDE} active={visible && stage === "preview"}/><span className="course-preview-label">{samplePreview ? "샘플 예시 · 16:9" : "16:9"}</span></div></div>
-          {palettePicker}
+          <div className="course-panel-heading"><div><span className="course-overline">디자인 방향</span><h2>미리보기</h2></div><div className="editor-heading-actions course-preview-actions">{palettePicker}<EditorGuide guideId="course-preview" steps={COURSE_PREVIEW_GUIDE} active={visible && stage === "preview"}/><span className="course-preview-label">{samplePreview ? "샘플 예시 · 16:9" : "16:9"}</span></div></div>
           <div className="course-preview-panel">
             {manualStarted || palette ? slidePreview(false) : <div className="course-preview-empty"><FileText size={28}/><strong>디자인 예시가 여기에 표시됩니다</strong><p>샘플로 표지·목차·본문을 확인해 보세요.</p></div>}
           </div>
+          {sourceFile && slides.length > 1 && <div className="course-slide-list sample-slides" aria-label="가져온 교안 페이지">
+            <button type="button" disabled={current.id === slides[0].id} onClick={() => setCurrentId(slides[slides.indexOf(current) - 1].id)}>이전</button>
+            <span aria-live="polite">{slides.indexOf(current) + 1} / {slides.length}페이지</span>
+            <button type="button" disabled={current.id === slides[slides.length - 1].id} onClick={() => setCurrentId(slides[slides.indexOf(current) + 1].id)}>다음</button>
+          </div>}
           {samplePreview ? <>
             <div className="course-slide-list sample-slides" aria-label="샘플 디자인 페이지">{slides.filter(slide => slide.id < 0).map((slide, index) => <button key={slide.id} type="button" className={slide.id === current.id ? "active" : ""} aria-pressed={slide.id === current.id} onClick={() => setCurrentId(slide.id)}>{slideTemplates.find(template => template.variant === slide.variant)?.label ?? `${index + 1}페이지`}</button>)}</div>
             <div className="stage-action"><p>미리 제작한 5장 예시입니다. 변경한 요청으로 자동 생성되지는 않아요.</p><button type="button" className="btn btn-primary" onClick={() => { if (sampleJob.status === "idle") onStartSample?.(); setStage(onStartSample ? "progress" : "review"); }}>샘플 확정 · 다음</button></div>
-          </> : <div className="stage-action"><p>AI 디자인 생성은 연결 준비 중입니다.</p><button type="button" className="btn" onClick={() => { setManualStarted(true); setStage("review"); }}>기본 교안 직접 편집</button></div>}
+          </> : <div className="stage-action"><p>{sourceFile ? `교안 ${slides.length}페이지 · 텍스트 가져옴` : "AI 디자인 생성은 연결 준비 중입니다."}</p><button type="button" className="btn" onClick={() => { setManualStarted(true); setStage("review"); }} disabled={sourceBusy}>{sourceFile ? "가져온 교안 편집" : "기본 교안 직접 편집"}</button></div>}
         </section>
       </div>
       </> : stage === "progress" ? <>
@@ -300,7 +326,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
       </> : <>
         {palettePicker}
         <div className="review-stage-bar"><button type="button" className="review-back" onClick={() => setStage("preview")}><ArrowLeft size={16}/> 디자인 확인으로 돌아가기</button><span>수정한 내용은 이 화면을 오가도 유지됩니다.</span></div>
-        <div className="course-notice"><FileText size={18}/><span>{samplePreview ? "미리 제작한 샘플 5장입니다. 실제 전체 교안 자동 생성은 아직 연결되지 않았어요." : "기본 교안을 직접 편집하는 화면입니다. 자동 생성은 연결되지 않았어요."}</span></div>
+        <div className="course-notice"><FileText size={18}/><span>{samplePreview ? "미리 제작한 샘플 5장입니다. 실제 전체 교안 자동 생성은 아직 연결되지 않았어요." : sourceFile ? "가져온 교안의 제목과 본문을 편집할 수 있어요." : "기본 교안을 직접 편집하는 화면입니다."}</span></div>
         <div className="course-review">
           <aside className="review-pages" aria-label="교안 페이지"><h2>페이지 <span>{slides.length}</span></h2><div className="review-pages-list">{slides.map((slide, index) => <button key={slide.id} type="button" className={slide.id === current.id ? "active" : ""} aria-pressed={slide.id === current.id} onClick={() => setCurrentId(slide.id)}><div className="review-thumb"><CourseSlidePreview slide={slide} pageNumber={index + 1} palette={palette}/></div><span className="review-page-label"><small>{String(index + 1).padStart(2, "0")}</small><strong>{slide.title || "새 페이지"}</strong></span></button>)}</div><button type="button" className="review-add" aria-expanded={showTemplates} aria-controls="page-template-picker" onClick={() => setShowTemplates(open => !open)}><Plus size={16}/> 페이지 추가</button>{showTemplates && <div className="page-template-picker" id="page-template-picker"><p>추가할 페이지를 선택하세요</p>{slideTemplates.map(template => <button type="button" key={template.variant} onClick={() => addSlide(template.variant)}><span className={`page-template-mark mark-${template.variant}`} aria-hidden="true"/><span><strong>{template.label}</strong><small>{template.description}</small></span></button>)}</div>}</aside>
           <section className="review-work" aria-label="페이지 내용 편집"><div className="review-topline"><div><strong>{slides.findIndex(s => s.id === current.id) + 1}페이지</strong><span>제목·내용이나 표의 셀을 눌러 수정하세요</span></div><div className="editor-heading-actions"><EditorGuide guideId="course-review" steps={COURSE_REVIEW_GUIDE} active={visible && stage === "review"}/><button type="button" className="course-remove" onClick={removeSlide} disabled={slides.length === 1}><Trash2 size={15}/> 페이지 삭제</button></div></div><div className="review-canvas">{slidePreview(true)}</div><div className="review-actions"><p>수정한 내용은 새로고침하면 사라집니다.</p><button type="button" className="btn btn-primary" onClick={print}><Printer size={16}/> 인쇄 · PDF 저장</button></div><p role="status" className="course-error">{printError}</p></section>

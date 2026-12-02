@@ -72,3 +72,22 @@
   background: #eef4ff;
   color: #246bfd;
 }
+
+.course-studio .course-panel-heading,
+.course-studio .course-preview-actions {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.course-studio .course-preview-actions .course-palette-picker {
+  margin: 0;
+}
+.course-studio .course-preview-actions .course-palette-picker select {
+  width: clamp(110px, 16vw, 220px);
+}
+.course-studio .course-design-stage > .stage-action {
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.course-studio .course-design-stage > .stage-action .btn {
+  margin-left: auto;
+}
