@@ -1,12 +1,28 @@
 export type DesignObject = {
   id: string;
-  kind: "text" | "rect" | "circle" | "image";
+  kind: "text" | "rect" | "circle" | "image" | "flower" | "star" | "triangle" | "hexagon" | "heart";
   x: number; y: number; width: number; height: number;
   rotation: number; flipped: boolean; color: string;
   text?: string; fontSize?: number; fontWeight?: number; imageData?: string;
   locked?: boolean; fontFamily?: "Pretendard" | "serif" | "sans-serif";
   cornerRadius?: number; originalImageData?: string; originalImageRatio?: number;
 };
+
+export type ShapeKind = "flower" | "star" | "triangle" | "hexagon" | "heart";
+export function shapePath(kind: ShapeKind, width: number, height: number): string {
+  if (kind === "heart") return `M 0 ${height * .44} C ${-width * .55} ${height * .08}, ${-width * .58} ${-height * .44}, ${-width * .25} ${-height * .44} C ${-width * .10} ${-height * .44}, 0 ${-height * .30}, 0 ${-height * .22} C 0 ${-height * .30}, ${width * .10} ${-height * .44}, ${width * .25} ${-height * .44} C ${width * .58} ${-height * .44}, ${width * .55} ${height * .08}, 0 ${height * .44} Z`;
+  const count = kind === "flower" ? 96 : kind === "star" ? 10 : kind === "triangle" ? 3 : 6;
+  return Array.from({ length: count }, (_, i) => { const angle = -Math.PI / 2 + i * 2 * Math.PI / count; const radius = kind === "flower" ? .78 + .22 * Math.cos(i * 12 * Math.PI / count) : kind === "star" && i % 2 ? .42 : 1; return `${i ? "L" : "M"} ${(Math.cos(angle) * width * .5 * radius).toFixed(2)} ${(Math.sin(angle) * height * .5 * radius).toFixed(2)}`; }).join(" ") + " Z";
+}
+export function snapPosition(active: DesignObject, x: number, y: number, others: DesignObject[], width: number, height: number, threshold: number) {
+  const extents = (o: DesignObject) => { const a = o.rotation * Math.PI / 180; return { w: Math.abs(Math.cos(a)) * o.width + Math.abs(Math.sin(a)) * o.height, h: Math.abs(Math.sin(a)) * o.width + Math.abs(Math.cos(a)) * o.height }; };
+  const size = extents(active);
+  const targetsX = [0, width / 2, width], targetsY = [0, height / 2, height];
+  for (const other of others) { const e = extents(other); targetsX.push(other.x - e.w / 2, other.x, other.x + e.w / 2); targetsY.push(other.y - e.h / 2, other.y, other.y + e.h / 2); }
+  const closest = (center: number, half: number, targets: number[]) => { let delta = threshold + 1, guide: number | null = null; for (const source of [center - half, center, center + half]) for (const target of targets) { const d = target - source; if (Math.abs(d) <= threshold && Math.abs(d) < Math.abs(delta)) { delta = d; guide = target; } } return { center: guide === null ? center : center + delta, guide }; };
+  const sx = closest(x, size.w / 2, targetsX), sy = closest(y, size.h / 2, targetsY);
+  return { x: sx.center, y: sy.center, guideX: sx.guide, guideY: sy.guide };
+}
 
 export const escapeSvgText = (text: string) => text.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[char] || char));
 export const clampNumber = (n: number, min: number, max: number) => Math.max(min, Math.min(max, Number.isFinite(n) ? n : min));
@@ -24,6 +40,7 @@ export function renderDesignSvg(width: number, height: number, background: strin
     const x = -object.width / 2, y = -object.height / 2;
     if (object.kind === "rect") return `<g transform="${transform}"><rect x="${x}" y="${y}" width="${object.width}" height="${object.height}" rx="${Math.max(0, Math.min(object.cornerRadius ?? 0, object.width / 2, object.height / 2))}" fill="${fill}"/></g>`;
     if (object.kind === "circle") return `<g transform="${transform}"><ellipse cx="0" cy="0" rx="${object.width / 2}" ry="${object.height / 2}" fill="${fill}"/></g>`;
+    if (object.kind === "flower" || object.kind === "star" || object.kind === "triangle" || object.kind === "hexagon" || object.kind === "heart") return `<g transform="${transform}"><path d="${shapePath(object.kind, object.width, object.height)}" fill="${fill}"/></g>`;
     if (object.kind === "image") {
       const safe = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(object.imageData || "") ? object.imageData : "";
       return safe ? `<g transform="${transform}"><image x="${x}" y="${y}" width="${object.width}" height="${object.height}" href="${safe}" preserveAspectRatio="xMidYMid meet"/></g>` : "";

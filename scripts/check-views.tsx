@@ -13,7 +13,7 @@ import { UploadView } from "../src/views/UploadView";
 import { PromptStudioView } from "../src/views/PromptStudioView";
 import { DesignMakerView, makeDesignSample, makeDesignSampleOriginal } from "../src/views/DesignMakerView";
 import { EditorGuide } from "../src/components/EditorGuide";
-import { renderDesignSvg, resizeDesign } from "../src/lib/designEditor";
+import { renderDesignSvg, resizeDesign, snapPosition, shapePath } from "../src/lib/designEditor";
 import { CourseSlidePreview, courseSlideClassName, makeSampleSlides, makeTemplateSlide, sampleProgressAt, showSampleJobIndicator, slideTemplates, toggleReference } from "../src/views/CourseStudioView";
 import { LicenseManagementView } from "../src/views/LicenseManagementView";
 import { NamingRuleView } from "../src/views/NamingRuleView";
@@ -47,6 +47,16 @@ assert.deepEqual([sampleProgressAt(0), sampleProgressAt(4000), sampleProgressAt(
 assert.equal(showSampleJobIndicator(true, "complete"), false, "Do not show a redundant sample button inside the course tool");
 assert.equal(showSampleJobIndicator(false, "complete"), true, "Completed sample remains accessible from other menus");
 assert.equal(showSampleJobIndicator(false, "idle"), false, "Do not show an indicator without a sample");
+const snapShape = { id: "shape-a", kind: "rect" as const, x: 40, y: 40, width: 20, height: 20, rotation: 0, flipped: false, color: "#000000" };
+const snapTarget = { ...snapShape, id: "shape-b", x: 100, y: 100 };
+const aligned = snapPosition(snapShape, 81, 101, [snapTarget], 400, 400, 3);
+assert.equal(aligned.x, 80, "Shape edge snaps to another shape edge");
+assert.equal(aligned.y, 100, "Shape center snaps to another shape center");
+assert.equal(snapPosition(snapShape, 70, 70, [snapTarget], 400, 400, 3).guideX, null, "Distant objects do not snap");
+for (const kind of ["flower", "star", "triangle", "hexagon", "heart"] as const) {
+  assert.ok(shapePath(kind, 100, 100).endsWith("Z"), `${kind} has a closed path`);
+  assert.ok(renderDesignSvg(200, 200, "#fff", [{ ...snapShape, kind }]).includes("<path"), `${kind} appears in the exported design`);
+}
 const editorObject = { id: "t", kind: "text" as const, x: 50, y: 25, width: 80, height: 20, rotation: 30, flipped: true, color: "#191919", text: "<제목> & 본문", fontSize: 20 };
 const scaledObject = resizeDesign([editorObject], 100, 50, 200, 100)[0];
 assert.equal(scaledObject.x, 100, "Resizing the canvas scales element position");
