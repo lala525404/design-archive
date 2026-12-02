@@ -122,3 +122,9 @@
 .maker-chart-row button { border:1px solid #e3e0dc; border-radius:7px; background:white; cursor:pointer; }
 
 .maker-chart-row input.maker-chart-row-color { height: 32px; padding: 2px; cursor: pointer; }
+.maker-export { position: relative; }
+.maker-export-menu { position: absolute; z-index: 30; right: 0; top: calc(100% + 6px); width: 190px; padding: 10px; background: #fff; border: 1px solid #e3e0dc; border-radius: 10px; box-shadow: 0 5px 18px #19191924; }
+.maker-export-menu strong { display: block; padding: 5px 7px 8px; font-size: 13px; }
+.maker-export-menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 7px; border: 0; border-radius: 6px; background: white; text-align: left; cursor: pointer; }
+.maker-export-menu button:hover, .maker-export-menu button:focus-visible { background: #eef4ff; color: #246bfd; }
+.maker-export-menu small { color: #777; font-size: 11px; }

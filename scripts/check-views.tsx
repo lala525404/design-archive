@@ -1,3 +1,4 @@
+import { jpegToPdf } from "../src/lib/designExport";
 import { selectConnectedColor } from "../src/lib/imageLayers";
 import { AI_NEWS_POSTS } from "../src/data/journalPosts";
 import React from "react";
@@ -30,6 +31,11 @@ const colorPixels = new Uint8ClampedArray([255,255,255,255, 255,255,255,255, 0,0
 assert.deepEqual(Array.from(selectConnectedColor(colorPixels,3,2,0,0,0)),[1,1,0,1,0,0], "Only adjacent matching pixels are selected");
 assert.deepEqual(Array.from(selectConnectedColor(colorPixels,3,2,2,1,0)),[0,0,0,0,0,1], "Disconnected matching pixels stay separate");
 assert.equal(selectConnectedColor(new Uint8ClampedArray([255,255,255,0]),1,1,0,0,30)[0],0,"Transparent seed selects nothing");
+const testPdf = jpegToPdf(new Uint8Array([255,216,255,217]), 1200, 675);
+const pdfText = new TextDecoder("latin1").decode(testPdf);
+assert.ok(pdfText.startsWith("%PDF-1.4") && pdfText.includes("/MediaBox [0 0 900 506.25]") && pdfText.includes("/DCTDecode"), "PDF embeds image at matching aspect ratio");
+const xrefOffset = Number(pdfText.match(/startxref\n(\d+)/)?.[1]);
+assert.equal(pdfText.slice(xrefOffset, xrefOffset + 4), "xref", "PDF cross-reference offset uses byte positions");
 const noop = () => {};
 const guideHtml = renderToStaticMarkup(<EditorGuide guideId="test" steps={[{title:"안내", description:"도움말"}]}/>);
 assert.ok(guideHtml.includes("사용 방법") && guideHtml.includes('aria-expanded="false"'), "Guide can be reopened with an accessible button");
@@ -89,7 +95,7 @@ const makerBefore = makeDesignSampleOriginal(1200, 675), makerAfter = makeDesign
 assert.deepEqual(makerBefore.map(object => object.text), makerAfter.filter(object => object.kind === "text").map(object => object.text), "Before and after show the same text");
 assert.ok(makerBefore.every(object => object.kind === "text") && makerAfter.some(object => object.kind === "circle"), "Sample contrasts text-only source with a designed result");
 const editorMarkup = renderToStaticMarkup(<DesignMakerView allAssets={assets} onBack={noop} initialStage="edit" />);
-assert.ok(editorMarkup.includes("PNG 저장") && editorMarkup.includes("아카이브 레퍼런스") && editorMarkup.includes("좌우 반전"), "Design editor exposes reference, export and transform controls");
+assert.ok(editorMarkup.includes("저장") && editorMarkup.includes("아카이브 레퍼런스") && editorMarkup.includes("좌우 반전"), "Design editor exposes reference, export and transform controls");
 assert.deepEqual(toggleReference(["a", "b", "c"], "d"), ["a", "b", "c"], "At most three references");
 assert.deepEqual(toggleReference(["a", "b", "c"], "b"), ["a", "c"], "Selected reference can be removed");
 assert.deepEqual(toggleReference(["a", "c"], "d"), ["a", "c", "d"], "A different reference can be selected after removal");
