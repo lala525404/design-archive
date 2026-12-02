@@ -58,6 +58,10 @@ const chartFixture = { id:"chart", kind:"chart" as const, chartType:"horizontal"
 assert.ok(renderChartContent(chartFixture).includes("A&amp;B") && renderChartContent(chartFixture).includes('width="100"'), "Chart uses the entered label and proportional value");
 assert.ok(renderDesignSvg(400,300,"#fff",[chartFixture]).includes("교육"), "Export includes chart data");
 assert.ok(renderChartContent({...chartFixture,chartType:"line"}).includes("polyline"), "Line chart draws a line");
+const multiColorChart = {...chartFixture,chartData:[{label:"A",value:25,color:"#FF0000"},{label:"B",value:50,color:"#00AA00"}]};
+assert.ok(renderChartContent(multiColorChart).includes('fill="#FF0000"') && renderChartContent(multiColorChart).includes('fill="#00AA00"'), "Bar items use independent colors");
+assert.ok(renderChartContent({...multiColorChart,chartType:"line"}).includes('fill="#00AA00"'), "Line points use independent colors");
+assert.ok(renderDesignSvg(400,300,"#fff",[multiColorChart]).includes('fill="#FF0000"'), "Export preserves item colors");
 const cornerRect = { width: 100, height: 60, cornerRadii: [2, 4, 6, 8] as [number, number, number, number] };
 const cornerPath = rectanglePath(cornerRect);
 assert.ok(cornerPath.includes("M -48 -30") && cornerPath.includes("H 46") && cornerPath.includes("H -42"), "Each rectangle corner has an independent radius");

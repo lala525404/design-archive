@@ -117,6 +117,8 @@
 .maker-chart-choices button:hover { color:#246bfd; border-color:#246bfd; }
 .maker-chart-choices button span { font-size:24px; line-height:1; }
 .maker-chart-edit { margin: 14px 0; font-size: 12px; }
-.maker-chart-row { display:grid; grid-template-columns:minmax(0,1fr) 65px 28px; gap:5px; margin-top:6px; }
+.maker-chart-row { display:grid; grid-template-columns:minmax(0,1fr) 54px 32px 26px; gap:4px; margin-top:6px; }
 .maker-chart-row input { width:100%; min-width:0; padding:7px; border:1px solid #e3e0dc; border-radius:7px; font:inherit; }
 .maker-chart-row button { border:1px solid #e3e0dc; border-radius:7px; background:white; cursor:pointer; }
+
+.maker-chart-row input.maker-chart-row-color { height: 32px; padding: 2px; cursor: pointer; }

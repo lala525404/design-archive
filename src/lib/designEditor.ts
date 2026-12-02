@@ -4,7 +4,7 @@ export type DesignObject = {
   x: number; y: number; width: number; height: number;
   rotation: number; flipped: boolean; color: string;
   text?: string; fontSize?: number; fontWeight?: number; imageData?: string;
-  chartType?: "horizontal" | "vertical" | "line"; chartData?: {label: string; value: number}[];
+  chartType?: "horizontal" | "vertical" | "line"; chartData?: {label: string; value: number; color?: string}[];
   locked?: boolean; fontFamily?: "Pretendard" | "serif" | "sans-serif";
   cornerRadius?: number; cornerRadii?: [number, number, number, number]; originalImageData?: string; originalImageRatio?: number;
 };
@@ -37,18 +37,19 @@ export const escapeSvgText = (text: string) => text.replace(/[&<>"']/g, char => 
 export const clampNumber = (n: number, min: number, max: number) => Math.max(min, Math.min(max, Number.isFinite(n) ? n : min));
 
 export function renderChartContent(object: DesignObject): string {
-  const data = (object.chartData || []).slice(0, 8).map(row => ({ label: String(row.label).slice(0, 12), value: Math.max(0, Number.isFinite(row.value) ? row.value : 0) }));
-  const max = Math.max(1, ...data.map(row => row.value)), color = /^#[0-9a-f]{6}$/i.test(object.color) ? object.color : "#246BFD";
+  const color = /^#[0-9a-f]{6}$/i.test(object.color) ? object.color : "#246BFD";
+  const data = (object.chartData || []).slice(0, 8).map(row => ({ label: String(row.label).slice(0, 12), value: Math.max(0, Number.isFinite(row.value) ? row.value : 0), color: row.color && /^#[0-9a-f]{6}$/i.test(row.color) ? row.color : color }));
+  const max = Math.max(1, ...data.map(row => row.value));
   const text = (x:number,y:number,value:string,extra="") => `<text x="${x}" y="${y}" font-family="Pretendard, sans-serif" font-size="11" fill="#424242" ${extra}>${escapeSvgText(value)}</text>`;
   let body = `<rect width="320" height="200" fill="#ffffff"/>`;
   if (object.chartType === "horizontal") {
     const step = 170 / Math.max(1, data.length);
-    data.forEach((row,i) => { const y = 15 + i * step, bar = row.value / max * 200; body += text(74,y+step*.58,row.label,`text-anchor="end"`) + `<rect x="82" y="${y+step*.2}" width="${bar}" height="${Math.max(2,step*.45)}" rx="2" fill="${color}"/>` + text(Math.min(306,85+bar),y+step*.58,String(row.value)); });
+    data.forEach((row,i) => { const y = 15 + i * step, bar = row.value / max * 200; body += text(74,y+step*.58,row.label,`text-anchor="end"`) + `<rect x="82" y="${y+step*.2}" width="${bar}" height="${Math.max(2,step*.45)}" rx="2" fill="${row.color}"/>` + text(Math.min(306,85+bar),y+step*.58,String(row.value)); });
   } else {
     const bottom = 160, top = 20, step = 260 / Math.max(1,data.length), points: string[] = [];
     body += `<line x1="38" y1="${bottom}" x2="305" y2="${bottom}" stroke="#d7d7d7"/>` + text(34,top+4,String(max),`text-anchor="end"`) + text(34,bottom+4,"0",`text-anchor="end"`);
-    data.forEach((row,i) => { const x = 42 + step*(i+.5), y = bottom - row.value / max * (bottom-top); points.push(`${x},${y}`); if (object.chartType !== "line") body += `<rect x="${x-step*.28}" y="${y}" width="${step*.56}" height="${bottom-y}" rx="2" fill="${color}"/>`; body += text(x,180,row.label,`text-anchor="middle" font-size="10"`) + text(x,Math.max(11,y-5),String(row.value),`text-anchor="middle"`); });
-    if (object.chartType === "line" && points.length) body += `<polyline points="${points.join(" ")}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` + points.map(point => { const [x,y]=point.split(","); return `<circle cx="${x}" cy="${y}" r="4" fill="${color}"/>`; }).join("");
+    data.forEach((row,i) => { const x = 42 + step*(i+.5), y = bottom - row.value / max * (bottom-top); points.push(`${x},${y}`); if (object.chartType !== "line") body += `<rect x="${x-step*.28}" y="${y}" width="${step*.56}" height="${bottom-y}" rx="2" fill="${row.color}"/>`; body += text(x,180,row.label,`text-anchor="middle" font-size="10"`) + text(x,Math.max(11,y-5),String(row.value),`text-anchor="middle"`); });
+    if (object.chartType === "line" && points.length) body += `<polyline points="${points.join(" ")}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` + points.map((point,i) => { const [x,y]=point.split(","); return `<circle cx="${x}" cy="${y}" r="4" fill="${data[i].color}"/>`; }).join("");
   }
   return body;
 }
