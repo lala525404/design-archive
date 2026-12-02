@@ -106,3 +106,9 @@
 .maker-shortcuts-panel dl { margin: 10px 0; }
 .maker-shortcuts-panel dl div { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; }
 .maker-shortcuts-panel dd { margin: 0; color: #555; white-space: nowrap; }
+.maker-split-image { display: table; position: relative; margin: 16px auto; max-width: 100%; line-height: 0; cursor: crosshair; background: repeating-conic-gradient(#e5e5e5 0% 25%, #fff 0% 50%) 0 0 / 18px 18px; }
+.maker-split-image > img { display: block; width: auto; height: auto; max-width: 100%; max-height: 46vh; }
+.maker-split-image > img.maker-split-mask { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; pointer-events: none; }
+.maker-split-range { display: block; margin: 14px 0; font-size: 13px; font-weight: 600; }
+.maker-split-range strong { float: right; color: #246bfd; }
+.maker-split-range input { display: block; width: 100%; margin-top: 9px; accent-color: #246bfd; }

@@ -1,3 +1,4 @@
+import { selectConnectedColor } from "../src/lib/imageLayers";
 import { AI_NEWS_POSTS } from "../src/data/journalPosts";
 import React from "react";
 import assert from "node:assert/strict";
@@ -25,6 +26,10 @@ import {
   parseNasPath,
   withVersion,
 } from "../src/lib/versions";
+const colorPixels = new Uint8ClampedArray([255,255,255,255, 255,255,255,255, 0,0,0,255, 255,255,255,255, 0,0,0,255, 255,255,255,255]);
+assert.deepEqual(Array.from(selectConnectedColor(colorPixels,3,2,0,0,0)),[1,1,0,1,0,0], "Only adjacent matching pixels are selected");
+assert.deepEqual(Array.from(selectConnectedColor(colorPixels,3,2,2,1,0)),[0,0,0,0,0,1], "Disconnected matching pixels stay separate");
+assert.equal(selectConnectedColor(new Uint8ClampedArray([255,255,255,0]),1,1,0,0,30)[0],0,"Transparent seed selects nothing");
 const noop = () => {};
 const guideHtml = renderToStaticMarkup(<EditorGuide guideId="test" steps={[{title:"안내", description:"도움말"}]}/>);
 assert.ok(guideHtml.includes("사용 방법") && guideHtml.includes('aria-expanded="false"'), "Guide can be reopened with an accessible button");

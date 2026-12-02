@@ -4,6 +4,7 @@ import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { SampleNotice } from "../components/SampleNotice";
 import { EditorGuide } from "../components/EditorGuide";
+import { ImageLayerSplitter, SplitPart } from "../components/ImageLayerSplitter";
 import { DesignAsset } from "../types";
 import { clampNumber, DesignObject, renderDesignSvg, resizeDesign, shapePath, snapPosition, rectanglePath, defaultShapeSize, ShapeKind } from "../lib/designEditor";
 
@@ -67,6 +68,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   const rotateDrag = useRef<{ id: string; cx: number; cy: number; angle: number; rotation: number } | null>(null);
   const cropStart = useRef<{ x: number; y: number } | null>(null);
   const [cropId, setCropId] = useState<string | null>(null);
+  const [splitId, setSplitId] = useState<string | null>(null);
   const [cropBox, setCropBox] = useState({ x: 0, y: 0, w: 1, h: 1 });
   const [cropError, setCropError] = useState("");
   const [objectMenu, setObjectMenu] = useState<"more" | "fonts" | null>(null);
@@ -109,6 +111,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   }, [objects, width, height, background]);
   const selected = objects.find(object => object.id === selectedId);
   const cropTarget = objects.find(object => object.id === cropId);
+  const splitTarget = objects.find(object => object.id === splitId && object.kind === "image");
   useEffect(() => { setShowRelated(selected?.kind === "image"); setRelatedSearch(""); }, [selectedId]);
   useEffect(() => { if (openDesignRequest && requestedReferenceId) setReferenceId(requestedReferenceId); }, [openDesignRequest, requestedReferenceId]);
   const reference = allAssets.find(asset => asset.id === referenceId);
@@ -146,7 +149,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
-      if (!visible || stage !== "edit" || cropId || event.isComposing || target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName || "")) return;
+      if (!visible || stage !== "edit" || cropId || splitId || event.isComposing || target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName || "")) return;
       if (target && target !== document.body && !target.closest(".maker-layout")) return;
       const key = event.key.toLowerCase(), mod = event.ctrlKey || event.metaKey;
       if (mod && key === "z" && !event.altKey) { event.preventDefault(); event.shiftKey ? redo() : undo(); return; }
@@ -214,6 +217,20 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   const point = (event: React.PointerEvent<SVGSVGElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
     return { x: (event.clientX - bounds.left) * width / bounds.width, y: (event.clientY - bounds.top) * height / bounds.height };
+  };
+  const applySplit = (parts: [SplitPart, SplitPart]) => {
+    const target = objects.find(object => object.id === splitId && object.kind === "image" && !object.locked);
+    if (!target) { setSplitId(null); return; }
+    recordHistory();
+    const angle = target.rotation * Math.PI / 180;
+    const created = parts.map(part => {
+      const w = target.width * part.width / part.sourceWidth, h = target.height * part.height / part.sourceHeight;
+      const dx = ((part.x + part.width / 2) / part.sourceWidth - .5) * target.width * (target.flipped ? -1 : 1);
+      const dy = ((part.y + part.height / 2) / part.sourceHeight - .5) * target.height;
+      return { ...target, id: `added-${nextId.current++}`, imageData: part.data, originalImageData: part.data, originalImageRatio: part.width / part.height, width: w, height: h, x: target.x + dx * Math.cos(angle) - dy * Math.sin(angle), y: target.y + dx * Math.sin(angle) + dy * Math.cos(angle) };
+    });
+    setObjects(current => current.flatMap(object => object.id === target.id ? created : [object]));
+    setSelectedId(created[1].id); setSplitId(null); setMessage("이미지를 두 요소로 분리했어요. 선택한 요소를 이동해 확인하세요.");
   };
   const applyCrop = () => {
     const target = objects.find(object => object.id === cropId && object.kind === "image");
@@ -360,7 +377,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
           {selected.locked && <p className="maker-note">개체가 보호 중입니다. 도구창의 자물쇠를 눌러 해제하세요.</p>}
           <fieldset disabled={selected.locked} className="maker-properties-fields">
           {selected.kind === "text" && <><label className="maker-label" htmlFor="maker-text">텍스트</label><textarea id="maker-text" className="maker-input" rows={4} value={selected.text || ""} onChange={event => change({ text: event.target.value })}/><div className="maker-prop-grid">{numeric("글자 크기", selected.fontSize || 32, "fontSize", 8, 1000)}<label className="maker-number">굵기<select value={selected.fontWeight || 700} onChange={event => change({ fontWeight: Number(event.target.value) })}><option value={400}>보통</option><option value={600}>중간</option><option value={700}>굵게</option><option value={800}>아주 굵게</option></select></label></div></>}
-          {selected.kind === "image" && <><label className="maker-outline maker-replace"><ImagePlus size={16}/> 이미지 교체<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isLoadingImage} onChange={event => { imageUpload(event.target.files?.[0], selected.id); event.target.value = ""; }}/></label><div className="maker-actions"><button type="button" className="maker-outline" onClick={() => { setCropId(selected.id); setCropBox({ x: 0, y: 0, w: 1, h: 1 }); setCropError(""); }}>이미지 자르기</button>{selected.originalImageData && selected.originalImageData !== selected.imageData && <button type="button" className="maker-outline" onClick={() => change({ imageData: selected.originalImageData, height: selected.width / (selected.originalImageRatio || 1) })}>원본 복원</button>}<button type="button" className="maker-outline" disabled>배경 제거 · 준비 중</button></div><p className="maker-note">자동 배경 제거는 아직 연결되지 않았어요.</p></>}
+          {selected.kind === "image" && <><label className="maker-outline maker-replace"><ImagePlus size={16}/> 이미지 교체<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isLoadingImage} onChange={event => { imageUpload(event.target.files?.[0], selected.id); event.target.value = ""; }}/></label><div className="maker-actions"><button type="button" className="maker-outline" onClick={() => { setCropId(selected.id); setCropBox({ x: 0, y: 0, w: 1, h: 1 }); setCropError(""); }}>이미지 자르기</button>{selected.originalImageData && selected.originalImageData !== selected.imageData && <button type="button" className="maker-outline" onClick={() => change({ imageData: selected.originalImageData, height: selected.width / (selected.originalImageRatio || 1) })}>원본 복원</button>}<button type="button" className="maker-outline" onClick={() => setSplitId(selected.id)}>색상 영역 분리</button></div><p className="maker-note">색상 영역 분리는 단색에 적합해요. AI 자동 배경 제거는 준비 중입니다.</p></>}
           {selected.kind !== "text" && selected.kind !== "image" && <div className="maker-shape-switch"><span>도형 변경</span>{SHAPES.map(shape => <button type="button" key={shape.kind} className={selected.kind === shape.kind ? "active" : ""} onClick={() => change({kind:shape.kind})}>{shape.name}</button>)}</div>}
           {selected.kind === "rect" && <div className="maker-corners"><div className="maker-corners-head"><strong>모서리 둥글기</strong><button type="button" aria-pressed={cornersLinked} onClick={() => setCornersLinked(value => !value)}>{cornersLinked ? "연결됨" : "개별 조절"}</button></div><p className="maker-note">{cornersLinked ? "한 값을 바꾸면 네 모서리에 함께 적용돼요." : "모서리마다 둥글기를 따로 조절해요."}</p><div className="maker-corners-grid">{([ ["왼쪽 위", 0], ["오른쪽 위", 1], ["왼쪽 아래", 3], ["오른쪽 아래", 2] ] as const).map(([label, index]) => <label key={label}>{label}<span><input type="number" min="0" max={Math.floor(Math.min(selected.width, selected.height) / 2)} value={Math.round(Math.min((selected.cornerRadii || Array(4).fill(selected.cornerRadius || 0))[index], Math.min(selected.width, selected.height) / 2))} onChange={event => { const n = event.target.valueAsNumber; if (!Number.isFinite(n)) return; const value = clampNumber(n, 0, Math.floor(Math.min(selected.width, selected.height) / 2)); const radii: [number, number, number, number] = [...(selected.cornerRadii || [selected.cornerRadius || 0, selected.cornerRadius || 0, selected.cornerRadius || 0, selected.cornerRadius || 0])]; if (cornersLinked) radii.fill(value); else radii[index] = value; change({cornerRadii: radii, cornerRadius: undefined}); }}/><small>px</small></span></label>)}</div></div>}
           {selected.kind !== "image" && <label className="maker-color">색상<input type="color" value={selected.color} onChange={event => change({ color: event.target.value })}/><span>{selected.color.toUpperCase()}</span></label>}
@@ -373,6 +390,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
         <div className="maker-divider"/><label className="maker-color">배경색<input type="color" value={background} onChange={event => setBackground(event.target.value)}/><span>{background.toUpperCase()}</span></label>
       </aside>
     </div>
+    {splitTarget?.imageData && <ImageLayerSplitter imageData={splitTarget.imageData} onCancel={() => setSplitId(null)} onApply={applySplit}/>}
     {cropTarget?.imageData && <div className="maker-crop-overlay"><div className="maker-crop-dialog" role="dialog" aria-modal="true" aria-labelledby="maker-crop-title"><h2 id="maker-crop-title">이미지 자르기</h2><p>남길 영역을 이미지 위에서 드래그해 선택해 주세요.</p><div className="maker-crop-image" onPointerDown={event => { const bounds = event.currentTarget.getBoundingClientRect(); const x = clampNumber((event.clientX - bounds.left) / bounds.width, 0, 1), y = clampNumber((event.clientY - bounds.top) / bounds.height, 0, 1); cropStart.current = { x, y }; setCropBox({ x, y, w: 0, h: 0 }); event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={event => { if (!cropStart.current) return; const bounds = event.currentTarget.getBoundingClientRect(); const x = clampNumber((event.clientX - bounds.left) / bounds.width, 0, 1), y = clampNumber((event.clientY - bounds.top) / bounds.height, 0, 1); setCropBox({ x: Math.min(x, cropStart.current.x), y: Math.min(y, cropStart.current.y), w: Math.abs(x - cropStart.current.x), h: Math.abs(y - cropStart.current.y) }); }} onPointerUp={() => { cropStart.current = null; }} onPointerCancel={() => { cropStart.current = null; }}><img src={cropTarget.imageData} alt="자르기 영역을 선택할 이미지" draggable={false}/><div className="maker-crop-selection" style={{ left: `${cropBox.x * 100}%`, top: `${cropBox.y * 100}%`, width: `${cropBox.w * 100}%`, height: `${cropBox.h * 100}%` }}/></div><p className="maker-note">현재 이미지를 기준으로 자릅니다. 적용 후 원본을 복원할 수 있어요.</p>{cropError && <p role="alert">{cropError}</p>}<div className="maker-actions"><button type="button" className="maker-outline" onClick={() => setCropId(null)}>취소</button><button type="button" className="btn btn-primary" onClick={applyCrop}>자르기 적용</button></div></div></div>}
     <p className="maker-bottom-note">작업은 현재 브라우저 화면에만 유지되며 새로고침하면 초기화됩니다. PNG는 편집이 불가능한 이미지로 저장됩니다.</p>
     </>}
