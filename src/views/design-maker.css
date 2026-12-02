@@ -97,3 +97,12 @@
 .maker-corners-grid label > span { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
 .maker-corners-grid input { width: 100%; min-width: 0; padding: 8px; border: 1px solid #e3e0dc; border-radius: 7px; font: inherit; font-size: 13px; }
 .maker-corners-grid small { color: #777; }
+.maker-shortcuts { position: relative; }
+.maker-shortcuts summary { list-style: none; padding: 9px 10px; border: 1px solid #e3e0dc; border-radius: 9px; background: white; font-size: 12px; font-weight: 600; cursor: pointer; }
+.maker-shortcuts summary::-webkit-details-marker { display: none; }
+.maker-shortcuts-panel { position: absolute; z-index: 25; top: calc(100% + 6px); right: 0; width: 270px; padding: 14px; border: 1px solid #e3e0dc; border-radius: 10px; background: white; box-shadow: 0 5px 18px #19191924; font-size: 12px; }
+.maker-shortcuts-panel strong { font-size: 14px; }
+.maker-shortcuts-panel p { margin: 7px 0; color: #777; font-size: 11px; line-height: 1.5; }
+.maker-shortcuts-panel dl { margin: 10px 0; }
+.maker-shortcuts-panel dl div { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; }
+.maker-shortcuts-panel dd { margin: 0; color: #555; white-space: nowrap; }
