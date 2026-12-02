@@ -1,9 +1,10 @@
 export type DesignObject = {
   id: string;
-  kind: "text" | "rect" | "circle" | "image" | "flower" | "star" | "triangle" | "hexagon" | "heart";
+  kind: "text" | "rect" | "circle" | "image" | "flower" | "star" | "triangle" | "hexagon" | "heart" | "chart";
   x: number; y: number; width: number; height: number;
   rotation: number; flipped: boolean; color: string;
   text?: string; fontSize?: number; fontWeight?: number; imageData?: string;
+  chartType?: "horizontal" | "vertical" | "line"; chartData?: {label: string; value: number}[];
   locked?: boolean; fontFamily?: "Pretendard" | "serif" | "sans-serif";
   cornerRadius?: number; cornerRadii?: [number, number, number, number]; originalImageData?: string; originalImageRatio?: number;
 };
@@ -35,6 +36,23 @@ export function snapPosition(active: DesignObject, x: number, y: number, others:
 export const escapeSvgText = (text: string) => text.replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[char] || char));
 export const clampNumber = (n: number, min: number, max: number) => Math.max(min, Math.min(max, Number.isFinite(n) ? n : min));
 
+export function renderChartContent(object: DesignObject): string {
+  const data = (object.chartData || []).slice(0, 8).map(row => ({ label: String(row.label).slice(0, 12), value: Math.max(0, Number.isFinite(row.value) ? row.value : 0) }));
+  const max = Math.max(1, ...data.map(row => row.value)), color = /^#[0-9a-f]{6}$/i.test(object.color) ? object.color : "#246BFD";
+  const text = (x:number,y:number,value:string,extra="") => `<text x="${x}" y="${y}" font-family="Pretendard, sans-serif" font-size="11" fill="#424242" ${extra}>${escapeSvgText(value)}</text>`;
+  let body = `<rect width="320" height="200" fill="#ffffff"/>`;
+  if (object.chartType === "horizontal") {
+    const step = 170 / Math.max(1, data.length);
+    data.forEach((row,i) => { const y = 15 + i * step, bar = row.value / max * 200; body += text(74,y+step*.58,row.label,`text-anchor="end"`) + `<rect x="82" y="${y+step*.2}" width="${bar}" height="${Math.max(2,step*.45)}" rx="2" fill="${color}"/>` + text(Math.min(306,85+bar),y+step*.58,String(row.value)); });
+  } else {
+    const bottom = 160, top = 20, step = 260 / Math.max(1,data.length), points: string[] = [];
+    body += `<line x1="38" y1="${bottom}" x2="305" y2="${bottom}" stroke="#d7d7d7"/>` + text(34,top+4,String(max),`text-anchor="end"`) + text(34,bottom+4,"0",`text-anchor="end"`);
+    data.forEach((row,i) => { const x = 42 + step*(i+.5), y = bottom - row.value / max * (bottom-top); points.push(`${x},${y}`); if (object.chartType !== "line") body += `<rect x="${x-step*.28}" y="${y}" width="${step*.56}" height="${bottom-y}" rx="2" fill="${color}"/>`; body += text(x,180,row.label,`text-anchor="middle" font-size="10"`) + text(x,Math.max(11,y-5),String(row.value),`text-anchor="middle"`); });
+    if (object.chartType === "line" && points.length) body += `<polyline points="${points.join(" ")}" fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>` + points.map(point => { const [x,y]=point.split(","); return `<circle cx="${x}" cy="${y}" r="4" fill="${color}"/>`; }).join("");
+  }
+  return body;
+}
+
 export function resizeDesign(objects: DesignObject[], fromWidth: number, fromHeight: number, toWidth: number, toHeight: number): DesignObject[] {
   const xScale = toWidth / fromWidth;
   const yScale = toHeight / fromHeight;
@@ -46,6 +64,7 @@ export function renderDesignSvg(width: number, height: number, background: strin
     const transform = `translate(${object.x} ${object.y}) rotate(${object.rotation}) scale(${object.flipped ? -1 : 1} 1)`;
     const fill = escapeSvgText(object.color);
     const x = -object.width / 2, y = -object.height / 2;
+    if (object.kind === "chart") return `<g transform="${transform}"><svg x="${x}" y="${y}" width="${object.width}" height="${object.height}" viewBox="0 0 320 200" preserveAspectRatio="none">${renderChartContent(object)}</svg></g>`;
     if (object.kind === "rect") return `<g transform="${transform}"><path d="${rectanglePath(object)}" fill="${fill}"/></g>`;
     if (object.kind === "circle") return `<g transform="${transform}"><ellipse cx="0" cy="0" rx="${object.width / 2}" ry="${object.height / 2}" fill="${fill}"/></g>`;
     if (object.kind === "flower" || object.kind === "star" || object.kind === "triangle" || object.kind === "hexagon" || object.kind === "heart") return `<g transform="${transform}"><path d="${shapePath(object.kind, object.width, object.height)}" fill="${fill}"/></g>`;

@@ -112,3 +112,11 @@
 .maker-split-range { display: block; margin: 14px 0; font-size: 13px; font-weight: 600; }
 .maker-split-range strong { float: right; color: #246bfd; }
 .maker-split-range input { display: block; width: 100%; margin-top: 9px; accent-color: #246bfd; }
+.maker-chart-choices { display: grid; gap: 8px; margin-top: 14px; }
+.maker-chart-choices button { display:flex; align-items:center; gap:10px; padding:12px; border:1px solid #e3e0dc; border-radius:9px; background:white; color:#191919; font-weight:600; cursor:pointer; }
+.maker-chart-choices button:hover { color:#246bfd; border-color:#246bfd; }
+.maker-chart-choices button span { font-size:24px; line-height:1; }
+.maker-chart-edit { margin: 14px 0; font-size: 12px; }
+.maker-chart-row { display:grid; grid-template-columns:minmax(0,1fr) 65px 28px; gap:5px; margin-top:6px; }
+.maker-chart-row input { width:100%; min-width:0; padding:7px; border:1px solid #e3e0dc; border-radius:7px; font:inherit; }
+.maker-chart-row button { border:1px solid #e3e0dc; border-radius:7px; background:white; cursor:pointer; }
