@@ -61,7 +61,13 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   const nextId = useRef(3);
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null);
+  const resizeDrag = useRef<{ id: string; cx: number; cy: number; startDistance: number; width: number; height: number } | null>(null);
+  const cropStart = useRef<{ x: number; y: number } | null>(null);
+  const [cropId, setCropId] = useState<string | null>(null);
+  const [cropBox, setCropBox] = useState({ x: 0, y: 0, w: 1, h: 1 });
+  const [cropError, setCropError] = useState("");
   const selected = objects.find(object => object.id === selectedId);
+  const cropTarget = objects.find(object => object.id === cropId);
   useEffect(() => { if (openDesignRequest && requestedReferenceId) setReferenceId(requestedReferenceId); }, [openDesignRequest, requestedReferenceId]);
   const reference = allAssets.find(asset => asset.id === referenceId);
   const search = referenceSearch.trim().toLowerCase();
@@ -112,10 +118,11 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     setObjects(current => resizeDesign(current, width, height, w, h));
     setWidth(w); setHeight(h); setMessage("크기를 적용했어요. 요소 위치와 크기는 새 화면 비율에 맞춰 조정됩니다."); if (stage === "brief" && !sampleMode) setGuideStep(referenceId ? 2 : 1);
   };
-  const add = (kind: DesignObject["kind"], imageData?: string) => {
+  const add = (kind: DesignObject["kind"], imageData?: string, imageRatio = 1) => {
     const id = `added-${nextId.current++}`;
-    const w = width * (kind === "text" ? 0.55 : 0.22), h = height * (kind === "text" ? 0.16 : 0.3);
-    setObjects(current => [...current, { id, kind, x: width / 2, y: height / 2, width: w, height: h, rotation: 0, flipped: false, color: kind === "text" ? "#191919" : "#A9D3FF", ...(kind === "text" ? { text: "텍스트를 입력하세요", fontSize: Math.min(width, height) * 0.07, fontWeight: 700 } : {}), ...(imageData ? { imageData } : {}) }]);
+    const imageW = Math.min(width * 0.45, height * 0.45 * imageRatio);
+    const w = kind === "image" ? imageW : width * (kind === "text" ? 0.55 : 0.22), h = kind === "image" ? imageW / imageRatio : height * (kind === "text" ? 0.16 : 0.3);
+    setObjects(current => [...current, { id, kind, x: width / 2, y: height / 2, width: w, height: h, rotation: 0, flipped: false, color: kind === "text" ? "#191919" : "#A9D3FF", ...(kind === "text" ? { text: "텍스트를 입력하세요", fontSize: Math.min(width, height) * 0.07, fontWeight: 700 } : {}), ...(imageData ? { imageData, originalImageData: imageData, originalImageRatio: imageRatio } : {}) }]);
     setSelectedId(id);
     setToolPanel("properties");
   };
@@ -124,13 +131,32 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) { setMessage("PNG·JPG·WEBP 이미지를 5MB 이하로 선택해 주세요."); return; }
     setIsLoadingImage(true);
     const reader = new FileReader();
-    reader.onload = () => { if (typeof reader.result === "string") { const imageData = reader.result; if (replaceId) { setObjects(current => current.map(object => object.id === replaceId && object.kind === "image" ? { ...object, imageData } : object)); setMessage("이미지를 교체했어요."); } else { add("image", imageData); setMessage("이미지를 추가했어요."); } } setIsLoadingImage(false); };
+    reader.onload = () => { if (typeof reader.result !== "string") { setIsLoadingImage(false); return; } const imageData = reader.result; const image = new Image(); image.onload = () => { const ratio = image.naturalWidth / image.naturalHeight; if (!Number.isFinite(ratio) || ratio <= 0) { setMessage("이미지 크기를 읽지 못했어요."); setIsLoadingImage(false); return; } if (replaceId) { setObjects(current => current.map(object => object.id === replaceId && object.kind === "image" ? { ...object, imageData, originalImageData: imageData, originalImageRatio: ratio, height: object.width / ratio } : object)); setMessage("이미지를 교체했어요."); } else { add("image", imageData, ratio); setMessage("이미지를 추가했어요."); } setIsLoadingImage(false); }; image.onerror = () => { setMessage("이미지를 읽지 못했어요."); setIsLoadingImage(false); }; image.src = imageData; };
     reader.onerror = () => { setMessage("이미지를 읽지 못했어요."); setIsLoadingImage(false); };
     reader.readAsDataURL(file);
   };
   const point = (event: React.PointerEvent<SVGSVGElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
     return { x: (event.clientX - bounds.left) * width / bounds.width, y: (event.clientY - bounds.top) * height / bounds.height };
+  };
+  const applyCrop = () => {
+    const target = objects.find(object => object.id === cropId && object.kind === "image");
+    if (!target?.imageData || cropBox.w < 0.02 || cropBox.h < 0.02) { setCropError("자를 영역을 드래그해서 선택해 주세요."); return; }
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const sx = Math.round(cropBox.x * image.naturalWidth), sy = Math.round(cropBox.y * image.naturalHeight);
+        const sw = Math.max(1, Math.min(image.naturalWidth - sx, Math.round(cropBox.w * image.naturalWidth))), sh = Math.max(1, Math.min(image.naturalHeight - sy, Math.round(cropBox.h * image.naturalHeight)));
+        const canvas = document.createElement("canvas"); canvas.width = sw; canvas.height = sh;
+        const context = canvas.getContext("2d"); if (!context) throw new Error("canvas unavailable");
+        context.drawImage(image, sx, sy, sw, sh, 0, 0, sw, sh);
+        const imageData = canvas.toDataURL("image/png");
+        setObjects(current => current.map(object => object.id === target.id ? { ...object, imageData, width: object.width * sw / image.naturalWidth, height: object.height * sh / image.naturalHeight } : object));
+        setCropId(null); setCropError(""); setMessage("이미지를 잘랐어요. 원본 복원으로 되돌릴 수 있어요.");
+      } catch { setCropError("이미지를 자르지 못했어요. 다시 시도해 주세요."); }
+    };
+    image.onerror = () => setCropError("이미지를 읽지 못했어요.");
+    image.src = target.imageData;
   };
   const exportPng = () => {
     setMessage(""); setBusy(true);
@@ -155,7 +181,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     image.src = url;
   };
   const numeric = (label: string, value: number, field: keyof DesignObject, min: number, max: number) =>
-    <label className="maker-number">{label}<input type="number" value={Math.round(value)} min={min} max={max} onChange={event => { const n = event.target.valueAsNumber; if (Number.isFinite(n)) change({ [field]: clampNumber(n, min, max) }); }}/></label>;
+    <label className="maker-number">{label}<input type="number" value={Math.round(value)} min={min} max={max} onChange={event => { const n = event.target.valueAsNumber; if (Number.isFinite(n)) { const v = clampNumber(n, min, max); if (selected?.kind === "image" && field === "width") change({ width: v, height: v * selected.height / selected.width }); else if (selected?.kind === "image" && field === "height") change({ height: v, width: v * selected.width / selected.height }); else change({ [field]: v }); } }}/></label>;
   return <main className="page-shell design-maker">
     <PageTitle title={stage === "brief" ? "2차 디자인 만들기" : "디자인 상세 수정"} subtitle={stage === "brief" ? "레퍼런스와 요청을 정하고 디자인 방향을 살펴보세요." : "요소를 선택해 위치와 색상, 텍스트를 수정해 보세요."} onBack={stage === "brief" ? (sampleMode ? exitSample : onBack) : () => setStage("brief")}/>
     {stage === "brief" ? <>
@@ -221,16 +247,17 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
       </aside>
       <section className="maker-work" aria-label="디자인 캔버스">
         <div className="maker-work-head"><div><strong>작업 화면</strong><span>{width} × {height} px</span></div><div className="editor-heading-actions"><EditorGuide guideId="design-edit" steps={DESIGN_EDIT_GUIDE} active={visible && stage === "edit"}/><button type="button" className="btn btn-primary" onClick={exportPng} disabled={busy || isLoadingImage}><Download size={16}/>{busy ? "저장 중" : "PNG 저장"}</button></div></div>
-        <div className="maker-canvas-wrap"><svg ref={svgRef} className="maker-svg" role="img" aria-label="디자인 편집 캔버스. 요소를 선택하거나 끌어서 이동할 수 있습니다." width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ background }} onPointerDown={event => { if (event.target === event.currentTarget) setSelectedId(null); }} onPointerMove={event => { if (!drag.current) return; const p = point(event); const active = drag.current; setObjects(current => current.map(object => object.id === active.id ? { ...object, x: clampNumber(p.x - active.dx, 0, width), y: clampNumber(p.y - active.dy, 0, height) } : object)); }} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
+        <div className="maker-canvas-wrap"><svg ref={svgRef} className="maker-svg" role="img" aria-label="디자인 편집 캔버스. 요소를 선택하거나 끌어서 이동할 수 있습니다." width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ background }} onPointerDown={event => { if (event.target === event.currentTarget) setSelectedId(null); }} onPointerMove={event => { const p = point(event); if (resizeDrag.current) { const active = resizeDrag.current; const factor = clampNumber(Math.hypot(p.x - active.cx, p.y - active.cy) / active.startDistance, Math.max(10 / active.width, 10 / active.height), Math.min(8192 / active.width, 8192 / active.height)); setObjects(current => current.map(object => object.id === active.id ? { ...object, width: active.width * factor, height: active.height * factor } : object)); return; } if (!drag.current) return; const active = drag.current; setObjects(current => current.map(object => object.id === active.id ? { ...object, x: clampNumber(p.x - active.dx, 0, width), y: clampNumber(p.y - active.dy, 0, height) } : object)); }} onPointerUp={() => { drag.current = null; resizeDrag.current = null; }} onPointerCancel={() => { drag.current = null; resizeDrag.current = null; }}>
           {objects.map(object => <g key={object.id} transform={`translate(${object.x} ${object.y}) rotate(${object.rotation}) scale(${object.flipped ? -1 : 1} 1)`} role="button" tabIndex={0} aria-label={`${objectName(object)} 선택`} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedId(object.id); setToolPanel("properties"); } }} onPointerDown={event => { event.stopPropagation(); const svg = svgRef.current; if (!svg) return; const bounds = svg.getBoundingClientRect(); const x = (event.clientX - bounds.left) * width / bounds.width, y = (event.clientY - bounds.top) * height / bounds.height; drag.current = { id: object.id, dx: x - object.x, dy: y - object.y }; setSelectedId(object.id); setToolPanel("properties"); svg.setPointerCapture(event.pointerId); }} style={{ cursor: "move" }}>
-            {object.kind === "rect" && <rect x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} rx={16} fill={object.color}/>}
+            {object.kind === "rect" && <rect x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} rx={Math.max(0, Math.min(object.cornerRadius ?? 0, object.width / 2, object.height / 2))} fill={object.color}/>}
             {object.kind === "circle" && <ellipse cx={0} cy={0} rx={object.width / 2} ry={object.height / 2} fill={object.color}/>}
             {object.kind === "image" && <image href={object.imageData} x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} preserveAspectRatio="xMidYMid meet"/>}
             {object.kind === "text" && <><rect x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} fill="transparent"/><text textAnchor="middle" dominantBaseline="middle" fontFamily="Pretendard, sans-serif" fontSize={object.fontSize} fontWeight={object.fontWeight} fill={object.color}>{(object.text || "").split("\n").map((line, index, lines) => <tspan key={index} x={0} y={-(lines.length - 1) * (object.fontSize || 32) * 0.6 + index * (object.fontSize || 32) * 1.2}>{line}</tspan>)}</text></>}
             {selectedId === object.id && <rect x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} fill="none" stroke="#246BFD" strokeWidth={Math.max(2, width / 500)} strokeDasharray="8 5" pointerEvents="none"/>}
+            {selectedId === object.id && object.kind === "image" && [-1, 1].flatMap(x => [-1, 1].map(y => <circle key={`${x}-${y}`} cx={x * object.width / 2} cy={y * object.height / 2} r={Math.max(6, width / 150)} fill="white" stroke="#246BFD" strokeWidth={Math.max(2, width / 500)} style={{ cursor: "nwse-resize" }} onPointerDown={event => { event.stopPropagation(); event.preventDefault(); const svg = svgRef.current; if (!svg) return; const bounds = svg.getBoundingClientRect(); const px = (event.clientX - bounds.left) * width / bounds.width, py = (event.clientY - bounds.top) * height / bounds.height; resizeDrag.current = { id: object.id, cx: object.x, cy: object.y, startDistance: Math.max(1, Math.hypot(px - object.x, py - object.y)), width: object.width, height: object.height }; svg.setPointerCapture(event.pointerId); }}/>))}
           </g>)}
         </svg></div>
-        <p className="maker-work-hint">요소를 눌러 선택하고 드래그하세요. 이미지와 텍스트는 오른쪽에서 조정할 수 있어요.</p>
+        <p className="maker-work-hint">요소를 눌러 선택하고 드래그하세요. 이미지는 모서리를 끌어 크기를 조절하고, 편집 패널에서 자를 수 있어요.</p>
         <div className="maker-layer-list" aria-label="작업 요소">{objects.map(object => <button key={object.id} type="button" className={selectedId === object.id ? "active" : ""} onClick={() => { setSelectedId(object.id); setToolPanel("properties"); }}>{objectName(object)}</button>)}</div>
         <p role="status" className="maker-feedback">{message}</p>
       </section>
@@ -240,8 +267,9 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
         {!selected ? <p className="maker-note">수정할 요소를 선택해 주세요.</p> : <>
           <div className="maker-selected">{objectName(selected)} <span>{selected.kind === "image" ? "이미지" : selected.kind === "text" ? "텍스트" : "도형"}</span></div>
           {selected.kind === "text" && <><label className="maker-label" htmlFor="maker-text">텍스트</label><textarea id="maker-text" className="maker-input" rows={4} value={selected.text || ""} onChange={event => change({ text: event.target.value })}/><div className="maker-prop-grid">{numeric("글자 크기", selected.fontSize || 32, "fontSize", 8, 1000)}<label className="maker-number">굵기<select value={selected.fontWeight || 700} onChange={event => change({ fontWeight: Number(event.target.value) })}><option value={400}>보통</option><option value={600}>중간</option><option value={700}>굵게</option><option value={800}>아주 굵게</option></select></label></div></>}
-          {selected.kind === "image" && <label className="maker-outline maker-replace"><ImagePlus size={16}/> 이미지 교체<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isLoadingImage} onChange={event => { imageUpload(event.target.files?.[0], selected.id); event.target.value = ""; }}/></label>}
+          {selected.kind === "image" && <><label className="maker-outline maker-replace"><ImagePlus size={16}/> 이미지 교체<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isLoadingImage} onChange={event => { imageUpload(event.target.files?.[0], selected.id); event.target.value = ""; }}/></label><div className="maker-actions"><button type="button" className="maker-outline" onClick={() => { setCropId(selected.id); setCropBox({ x: 0, y: 0, w: 1, h: 1 }); setCropError(""); }}>이미지 자르기</button>{selected.originalImageData && selected.originalImageData !== selected.imageData && <button type="button" className="maker-outline" onClick={() => change({ imageData: selected.originalImageData, height: selected.width / (selected.originalImageRatio || 1) })}>원본 복원</button>}<button type="button" className="maker-outline" disabled>배경 제거 · 준비 중</button></div><p className="maker-note">자동 배경 제거는 아직 연결되지 않았어요.</p></>}
           {(selected.kind === "rect" || selected.kind === "circle") && <div className="maker-shape-switch"><span>도형 변경</span><button type="button" className={selected.kind === "rect" ? "active" : ""} onClick={() => change({kind:"rect"})}>사각형</button><button type="button" className={selected.kind === "circle" ? "active" : ""} onClick={() => change({kind:"circle"})}>원형</button></div>}
+          {selected.kind === "rect" && <label className="maker-radius">모서리 둥글기 <span>{Math.round(selected.cornerRadius || 0)}px</span><input type="range" min="0" max={Math.floor(Math.min(selected.width, selected.height) / 2)} value={Math.min(selected.cornerRadius || 0, Math.floor(Math.min(selected.width, selected.height) / 2))} onChange={event => change({ cornerRadius: Number(event.target.value) })}/></label>}
           {selected.kind !== "image" && <label className="maker-color">색상<input type="color" value={selected.color} onChange={event => change({ color: event.target.value })}/><span>{selected.color.toUpperCase()}</span></label>}
           <div className="maker-divider"/>
           <div className="maker-prop-grid">{numeric("가로 위치", selected.x, "x", 0, width)}{numeric("세로 위치", selected.y, "y", 0, height)}{selected.kind !== "text" && numeric("너비", selected.width, "width", 10, 8192)}{selected.kind !== "text" && numeric("높이", selected.height, "height", 10, 8192)}{numeric("회전", selected.rotation, "rotation", -360, 360)}</div>
@@ -251,6 +279,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
         <div className="maker-divider"/><label className="maker-color">배경색<input type="color" value={background} onChange={event => setBackground(event.target.value)}/><span>{background.toUpperCase()}</span></label>
       </aside>
     </div>
+    {cropTarget?.imageData && <div className="maker-crop-overlay"><div className="maker-crop-dialog" role="dialog" aria-modal="true" aria-labelledby="maker-crop-title"><h2 id="maker-crop-title">이미지 자르기</h2><p>남길 영역을 이미지 위에서 드래그해 선택해 주세요.</p><div className="maker-crop-image" onPointerDown={event => { const bounds = event.currentTarget.getBoundingClientRect(); const x = clampNumber((event.clientX - bounds.left) / bounds.width, 0, 1), y = clampNumber((event.clientY - bounds.top) / bounds.height, 0, 1); cropStart.current = { x, y }; setCropBox({ x, y, w: 0, h: 0 }); event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={event => { if (!cropStart.current) return; const bounds = event.currentTarget.getBoundingClientRect(); const x = clampNumber((event.clientX - bounds.left) / bounds.width, 0, 1), y = clampNumber((event.clientY - bounds.top) / bounds.height, 0, 1); setCropBox({ x: Math.min(x, cropStart.current.x), y: Math.min(y, cropStart.current.y), w: Math.abs(x - cropStart.current.x), h: Math.abs(y - cropStart.current.y) }); }} onPointerUp={() => { cropStart.current = null; }} onPointerCancel={() => { cropStart.current = null; }}><img src={cropTarget.imageData} alt="자르기 영역을 선택할 이미지" draggable={false}/><div className="maker-crop-selection" style={{ left: `${cropBox.x * 100}%`, top: `${cropBox.y * 100}%`, width: `${cropBox.w * 100}%`, height: `${cropBox.h * 100}%` }}/></div><p className="maker-note">현재 이미지를 기준으로 자릅니다. 적용 후 원본을 복원할 수 있어요.</p>{cropError && <p role="alert">{cropError}</p>}<div className="maker-actions"><button type="button" className="maker-outline" onClick={() => setCropId(null)}>취소</button><button type="button" className="btn btn-primary" onClick={applyCrop}>자르기 적용</button></div></div></div>}
     <p className="maker-bottom-note">작업은 현재 브라우저 화면에만 유지되며 새로고침하면 초기화됩니다. PNG는 편집이 불가능한 이미지로 저장됩니다.</p>
     </>}
   </main>;
