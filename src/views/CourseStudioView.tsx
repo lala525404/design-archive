@@ -46,8 +46,18 @@ export const makeSampleSlides = (): Slide[] => [
 ];
 export const courseSlideClassName = (slide: Slide) =>
   ["course-preview", slide.layout, slide.variant ? `course-variant-${slide.variant}` : ""].filter(Boolean).join(" ");
-export function CourseSlidePreview({ slide, pageNumber, editable = false, onUpdate }: { slide: Slide; pageNumber: number; editable?: boolean; onUpdate?: (patch: Partial<Slide>) => void }) {
-  return <div className={courseSlideClassName(slide)}>
+type CoursePalette = { background: string; accent: string; ink: string };
+function referencePalette(asset?: DesignAsset): CoursePalette | undefined {
+  const hex = /^#[0-9a-f]{6}$/i;
+  if (!asset || !hex.test(asset.bgColor) || !hex.test(asset.accentColor)) return;
+  const channels = [1, 3, 5].map(index => parseInt(asset.bgColor.slice(index, index + 2), 16) / 255)
+    .map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
+  const luminance = channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+  return { background: asset.bgColor, accent: asset.accentColor, ink: luminance > .179 ? "#000000" : "#ffffff" };
+}
+
+export function CourseSlidePreview({ slide, pageNumber, editable = false, onUpdate, palette }: { palette?: CoursePalette; slide: Slide; pageNumber: number; editable?: boolean; onUpdate?: (patch: Partial<Slide>) => void }) {
+  return <div className={courseSlideClassName(palette ? { ...slide, layout: "reference", variant: slide.variant || "body" } : slide)} style={palette ? { "--course-ref-bg": palette.background, "--course-ref-accent": palette.accent, "--course-ref-ink": palette.ink } as React.CSSProperties : undefined}>
     <div className="course-preview-inner">
       <span>학습 교안 · {String(pageNumber).padStart(2, "0")}</span>
       {editable
@@ -62,7 +72,7 @@ export function CourseSlidePreview({ slide, pageNumber, editable = false, onUpda
         : editable
         ? <p key={`body-${slide.id}`} contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="교안 본문 수정" data-placeholder="학습 내용을 입력하세요" onBlur={event => onUpdate?.({body: event.currentTarget.innerText})}>{slide.body}</p>
         : <p>{slide.body || "학습 내용을 입력하세요"}</p>}
-      {slide.layout === "reference" && <div className="reference-decor" aria-hidden="true"><i/><i/><i/></div>}
+      {(palette || slide.layout === "reference") && <div className="reference-decor" aria-hidden="true"><i/><i/><i/></div>}
     </div>
   </div>;
 }
@@ -86,6 +96,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   const [search, setSearch] = useState("");
   const [referencePage, setReferencePage] = useState(0);
   const [referenceIds, setReferenceIds] = useState<string[]>([]);
+  const [paletteReferenceId, setPaletteReferenceId] = useState("");
   const [manualStarted, setManualStarted] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [openSection, setOpenSection] = useState<"source" | "reference" | "direction" | null>("source");
@@ -93,6 +104,15 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   const [instructions, setInstructions] = useState("");
   const [exclusions, setExclusions] = useState("");
   const selectedReferences = referenceIds.map(id => allAssets.find(asset => asset.id === id)).filter((asset): asset is DesignAsset => Boolean(asset));
+  const palette = referencePalette(selectedReferences.find(asset => asset.id === paletteReferenceId));
+  const palettePicker = selectedReferences.some(asset => referencePalette(asset)) && (
+    <label className="course-field course-palette-picker">교안 색상
+      <select value={palette ? paletteReferenceId : ""} onChange={event => setPaletteReferenceId(event.target.value)}>
+        <option value="">기본 색상</option>
+        {selectedReferences.filter(asset => referencePalette(asset)).map(asset => <option key={asset.id} value={asset.id}>{asset.title} · {asset.id}</option>)}
+      </select>
+    </label>
+  );
   const query = search.trim().toLocaleLowerCase();
   const matches = allAssets.filter(asset => !query || [asset.id, asset.title, asset.project, asset.requestNo || "", asset.type].some(value => value.toLocaleLowerCase().includes(query)));
   const visibleReferences = matches.slice(referencePage * 4, referencePage * 4 + 4);
@@ -138,7 +158,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
     setSlides(remaining);
     setCurrentId(remaining[0].id);
   };
-  const slidePreview = (editable: boolean) => <CourseSlidePreview slide={current} pageNumber={slides.findIndex(s => s.id === current.id) + 1} editable={editable} onUpdate={update} />;
+  const slidePreview = (editable: boolean) => <CourseSlidePreview slide={current} pageNumber={slides.findIndex(s => s.id === current.id) + 1} editable={editable} onUpdate={update} palette={palette} />;
   const print = () => {
     const win = window.open("", "_blank");
     if (!win) { setPrintError("인쇄 창을 열지 못했어요. 브라우저의 팝업 차단을 해제해 주세요."); return; }
@@ -146,10 +166,10 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
     const printBody = (slide: Slide) => slide.variant === "table" && slide.table
       ? `<table>${slide.table.map((row, index) => `<tr>${row.map(cell => index === 0 ? `<th>${escapeHtml(cell)}</th>` : `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}</table>`
       : `<p>${escapeHtml(slide.body || "학습 내용을 입력해 주세요")}</p>`;
-    const pages = slides.map((slide, index) => slide.layout === "reference"
+    const pages = slides.map((slide, index) => (palette || slide.layout === "reference")
       ? `<article class="reference ${slide.variant || ""}"><div class="reference-hero"><div class="kicker">학습 교안 · ${String(index + 1).padStart(2, "0")}</div><h1>${escapeHtml(slide.title || "제목을 입력해 주세요")}</h1><span class="reference-circle"></span></div><div class="reference-body">${printBody(slide)}<div class="reference-chips"><i></i><i></i><i></i></div></div></article>`
       : `<article class="${slide.layout}"><div class="kicker">학습 교안 · ${String(index + 1).padStart(2, "0")}</div><h1>${escapeHtml(slide.title || "제목을 입력해 주세요")}</h1><div class="line"></div><p>${escapeHtml(slide.body || "학습 내용을 입력해 주세요")}</p></article>`).join("");
-    win.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>교안 미리보기</title><style>@page{size:landscape;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Pretendard,"Malgun Gothic",sans-serif}article{min-height:100vh;padding:7%;page-break-after:always;print-color-adjust:exact;-webkit-print-color-adjust:exact}article:last-child{page-break-after:auto}.kicker{font-size:15px;color:#246bfd;font-weight:700}h1{font-size:46px;margin:32px 0 24px;word-break:keep-all}.line{width:55px;height:5px;background:#246bfd;margin-bottom:35px}p{font-size:24px;line-height:1.7;white-space:pre-wrap;word-break:keep-all}.split{background:linear-gradient(90deg,#f4f7ff 36%,white 36%)}article.reference{padding:0}.reference-hero{position:relative;background:#6e9bf7;color:white;padding:6% 7%;min-height:42vh}.reference-hero h1{position:relative;z-index:1;color:white;max-width:72%;font-size:54px}.reference-hero .kicker{color:white}.reference-circle{position:absolute;right:8%;top:15%;width:120px;height:120px;border-radius:50%;background:#f5cc55}.reference-body{padding:3% 7%}.reference-body p{font-size:22px;margin:0}.reference-chips{display:flex;gap:12px;margin-top:20px}.reference-chips i{width:54px;height:35px;border-radius:5px;background:#f5cc55}.reference-chips i:nth-child(2){background:#6e9bf7}.reference-chips i:nth-child(3){background:#efeae4}.reference.cover,.reference.section{background:#6e9bf7}.reference.cover .reference-body,.reference.section .reference-body{background:#6e9bf7;color:white}.reference-body table{border-collapse:collapse;width:100%;font-size:18px}.reference-body th,.reference-body td{border:1px solid #d4dbe5;text-align:left;padding:8px 12px}.reference-body th{background:#eef4ff}.reference.cover .reference-chips i:nth-child(2){background:white}</style></head><body>${pages}</body></html>`);
+    win.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>교안 미리보기</title><style>@page{size:landscape;margin:0}*{box-sizing:border-box}body{margin:0;font-family:Pretendard,"Malgun Gothic",sans-serif}article{min-height:100vh;padding:7%;page-break-after:always;print-color-adjust:exact;-webkit-print-color-adjust:exact}article:last-child{page-break-after:auto}.kicker{font-size:15px;color:#246bfd;font-weight:700}h1{font-size:46px;margin:32px 0 24px;word-break:keep-all}.line{width:55px;height:5px;background:#246bfd;margin-bottom:35px}p{font-size:24px;line-height:1.7;white-space:pre-wrap;word-break:keep-all}.split{background:linear-gradient(90deg,#f4f7ff 36%,white 36%)}article.reference{padding:0}.reference-hero{position:relative;background:${palette?.background || "#6e9bf7"};color:${palette?.ink || "white"};padding:6% 7%;min-height:42vh}.reference-hero h1{position:relative;z-index:1;color:${palette?.ink || "white"};max-width:72%;font-size:54px}.reference-hero .kicker{color:${palette?.ink || "white"}}.reference-circle{position:absolute;right:8%;top:15%;width:120px;height:120px;border-radius:50%;background:${palette?.accent || "#f5cc55"}}.reference-body{padding:3% 7%}.reference-body p{font-size:22px;margin:0}.reference-chips{display:flex;gap:12px;margin-top:20px}.reference-chips i{width:54px;height:35px;border-radius:5px;background:${palette?.accent || "#f5cc55"}}.reference-chips i:nth-child(2){background:${palette?.background || "#6e9bf7"}}.reference-chips i:nth-child(3){background:#efeae4}.reference.cover,.reference.section{background:${palette?.background || "#6e9bf7"}}.reference.cover .reference-body,.reference.section .reference-body{background:${palette?.background || "#6e9bf7"};color:${palette?.ink || "white"}}.reference-body table{border-collapse:collapse;width:100%;font-size:18px}.reference-body th,.reference-body td{border:1px solid #d4dbe5;text-align:left;padding:8px 12px}.reference-body th{background:#eef4ff}.reference.cover .reference-chips i:nth-child(2){background:white}</style></head><body>${pages}</body></html>`);
     win.document.close();
     win.focus();
     win.print();
@@ -198,12 +218,13 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
             <button type="button" className={`brief-done ${!sampleSource && instructions.trim() ? "guide-focus" : ""}`} onClick={() => setOpenSection(null)}>작성 완료</button>
             </div>
           </div>
-          <button type="button" className="btn btn-primary course-pending" disabled>AI 교안 만들기 · 연결 준비 중</button><p className="brief-hint">입력한 요청은 아직 AI로 전송되지 않으며 미리보기에 적용되지 않습니다.</p>
+          <button type="button" className="btn btn-primary course-pending" disabled>AI 교안 만들기 · 연결 준비 중</button><p className="brief-hint">선택한 레퍼런스의 등록 색상은 미리보기에서 적용할 수 있어요. 제작 요청 자동 반영은 준비 중입니다.</p>
         </section>
         <section className="course-design-stage" aria-label="디자인 방향 미리보기">
           <div className="course-panel-heading"><div><span className="course-overline">디자인 방향</span><h2>미리보기</h2></div><div className="editor-heading-actions"><EditorGuide guideId="course-preview" steps={COURSE_PREVIEW_GUIDE} active={visible && stage === "preview"}/><span className="course-preview-label">{samplePreview ? "샘플 예시 · 16:9" : "16:9"}</span></div></div>
+          {palettePicker}
           <div className="course-preview-panel">
-            {manualStarted ? slidePreview(false) : <div className="course-preview-empty"><FileText size={28}/><strong>디자인 예시가 여기에 표시됩니다</strong><p>샘플로 표지·목차·본문을 확인해 보세요.</p></div>}
+            {manualStarted || palette ? slidePreview(false) : <div className="course-preview-empty"><FileText size={28}/><strong>디자인 예시가 여기에 표시됩니다</strong><p>샘플로 표지·목차·본문을 확인해 보세요.</p></div>}
           </div>
           {samplePreview ? <>
             <div className="course-slide-list sample-slides" aria-label="샘플 디자인 페이지">{slides.filter(slide => slide.id < 0).map((slide, index) => <button key={slide.id} type="button" className={slide.id === current.id ? "active" : ""} aria-pressed={slide.id === current.id} onClick={() => setCurrentId(slide.id)}>{slideTemplates.find(template => template.variant === slide.variant)?.label ?? `${index + 1}페이지`}</button>)}</div>
@@ -222,10 +243,11 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
           <div className="progress-actions">{sampleJob.status === "complete" ? <button type="button" className="btn btn-primary" onClick={() => setStage("review")}>교안 확인하기</button> : <p>다른 메뉴로 이동하면 완료 시 알림이 표시됩니다.</p>}<button type="button" className="btn" onClick={() => setStage("preview")}>디자인 확인으로 돌아가기</button></div>
         </section>
       </> : <>
+        {palettePicker}
         <div className="review-stage-bar"><button type="button" className="review-back" onClick={() => setStage("preview")}><ArrowLeft size={16}/> 디자인 확인으로 돌아가기</button><span>수정한 내용은 이 화면을 오가도 유지됩니다.</span></div>
         <div className="course-notice"><FileText size={18}/><span>{samplePreview ? "미리 제작한 샘플 5장입니다. 실제 전체 교안 자동 생성은 아직 연결되지 않았어요." : "기본 교안을 직접 편집하는 화면입니다. 자동 생성은 연결되지 않았어요."}</span></div>
         <div className="course-review">
-          <aside className="review-pages" aria-label="교안 페이지"><h2>페이지 <span>{slides.length}</span></h2><div className="review-pages-list">{slides.map((slide, index) => <button key={slide.id} type="button" className={slide.id === current.id ? "active" : ""} aria-pressed={slide.id === current.id} onClick={() => setCurrentId(slide.id)}><div className="review-thumb"><CourseSlidePreview slide={slide} pageNumber={index + 1}/></div><span className="review-page-label"><small>{String(index + 1).padStart(2, "0")}</small><strong>{slide.title || "새 페이지"}</strong></span></button>)}</div><button type="button" className="review-add" aria-expanded={showTemplates} aria-controls="page-template-picker" onClick={() => setShowTemplates(open => !open)}><Plus size={16}/> 페이지 추가</button>{showTemplates && <div className="page-template-picker" id="page-template-picker"><p>추가할 페이지를 선택하세요</p>{slideTemplates.map(template => <button type="button" key={template.variant} onClick={() => addSlide(template.variant)}><span className={`page-template-mark mark-${template.variant}`} aria-hidden="true"/><span><strong>{template.label}</strong><small>{template.description}</small></span></button>)}</div>}</aside>
+          <aside className="review-pages" aria-label="교안 페이지"><h2>페이지 <span>{slides.length}</span></h2><div className="review-pages-list">{slides.map((slide, index) => <button key={slide.id} type="button" className={slide.id === current.id ? "active" : ""} aria-pressed={slide.id === current.id} onClick={() => setCurrentId(slide.id)}><div className="review-thumb"><CourseSlidePreview slide={slide} pageNumber={index + 1} palette={palette}/></div><span className="review-page-label"><small>{String(index + 1).padStart(2, "0")}</small><strong>{slide.title || "새 페이지"}</strong></span></button>)}</div><button type="button" className="review-add" aria-expanded={showTemplates} aria-controls="page-template-picker" onClick={() => setShowTemplates(open => !open)}><Plus size={16}/> 페이지 추가</button>{showTemplates && <div className="page-template-picker" id="page-template-picker"><p>추가할 페이지를 선택하세요</p>{slideTemplates.map(template => <button type="button" key={template.variant} onClick={() => addSlide(template.variant)}><span className={`page-template-mark mark-${template.variant}`} aria-hidden="true"/><span><strong>{template.label}</strong><small>{template.description}</small></span></button>)}</div>}</aside>
           <section className="review-work" aria-label="페이지 내용 편집"><div className="review-topline"><div><strong>{slides.findIndex(s => s.id === current.id) + 1}페이지</strong><span>제목·내용이나 표의 셀을 눌러 수정하세요</span></div><div className="editor-heading-actions"><EditorGuide guideId="course-review" steps={COURSE_REVIEW_GUIDE} active={visible && stage === "review"}/><button type="button" className="course-remove" onClick={removeSlide} disabled={slides.length === 1}><Trash2 size={15}/> 페이지 삭제</button></div></div><div className="review-canvas">{slidePreview(true)}</div><div className="review-actions"><p>수정한 내용은 새로고침하면 사라집니다.</p><button type="button" className="btn btn-primary" onClick={print}><Printer size={16}/> 인쇄 · PDF 저장</button></div><p role="status" className="course-error">{printError}</p></section>
         </div>
       </>}

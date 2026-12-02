@@ -1,3 +1,4 @@
+import { readDesignProject } from "../src/lib/designProject";
 import { jpegToPdf } from "../src/lib/designExport";
 import { selectConnectedColor } from "../src/lib/imageLayers";
 import { AI_NEWS_POSTS } from "../src/data/journalPosts";
@@ -36,6 +37,12 @@ const pdfText = new TextDecoder("latin1").decode(testPdf);
 assert.ok(pdfText.startsWith("%PDF-1.4") && pdfText.includes("/MediaBox [0 0 900 506.25]") && pdfText.includes("/DCTDecode"), "PDF embeds image at matching aspect ratio");
 const xrefOffset = Number(pdfText.match(/startxref\n(\d+)/)?.[1]);
 assert.equal(pdfText.slice(xrefOffset, xrefOffset + 4), "xref", "PDF cross-reference offset uses byte positions");
+const savedProject = { format: "design-archive", version: 1, width: 1200, height: 675, background: "#ffffff", objects: [
+  { id: "added-9", kind: "chart", x: 50, y: 50, width: 200, height: 100, rotation: 0, flipped: false, color: "#246bfd", chartType: "line", chartData: [{ label: "교육", value: 12, color: "#ff0000" }] },
+] };
+assert.deepEqual(readDesignProject(JSON.stringify(savedProject)).objects, savedProject.objects);
+assert.throws(() => readDesignProject(JSON.stringify({ ...savedProject, version: 2 })));
+assert.throws(() => readDesignProject(JSON.stringify({ ...savedProject, objects: [{ ...savedProject.objects[0], kind: "image", imageData: "https://example.org/test.png" }] })));
 const noop = () => {};
 const guideHtml = renderToStaticMarkup(<EditorGuide guideId="test" steps={[{title:"안내", description:"도움말"}]}/>);
 assert.ok(guideHtml.includes("사용 방법") && guideHtml.includes('aria-expanded="false"'), "Guide can be reopened with an accessible button");
