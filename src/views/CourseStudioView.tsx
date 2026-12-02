@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, FileText, Plus, Printer, SlidersHorizontal, Trash2, Upload, Search, X } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
@@ -93,6 +93,30 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   const [samplePreview, setSamplePreview] = useState(false);
   const [stage, setStage] = useState<"preview" | "progress" | "review">("preview");
   const [sourceError, setSourceError] = useState("");
+  const [draggingSource, setDraggingSource] = useState(false);
+  const sourceDragDepth = useRef(0);
+  const sourceExtensions = ".ppt,.pptx,.pdf,.doc,.docx,.txt";
+
+  const selectSourceFiles = (files: FileList | null) => {
+    if (!files?.length) return;
+    if (files.length !== 1) {
+      setSourceError("교안 파일을 한 번에 하나만 추가해 주세요.");
+      return;
+    }
+    const file = files[0];
+    if (!sourceExtensions.split(",").includes(file.name.slice(file.name.lastIndexOf(".")).toLowerCase())) {
+      setSourceError("PPT, PPTX, PDF, Word 또는 TXT 파일을 추가해 주세요.");
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setSourceError("20MB 이하의 파일을 추가해 주세요.");
+      return;
+    }
+    setSourceError("");
+    setSampleSource(false);
+    setSourceFile(file);
+    setOpenSection("reference");
+  };
   const [search, setSearch] = useState("");
   const [referencePage, setReferencePage] = useState(0);
   const [referenceIds, setReferenceIds] = useState<string[]>([]);
@@ -189,11 +213,42 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
         <section className="course-editor" aria-label="교안 편집" hidden={!coursePanelOpen}>
           <div className="brief-section">
             <button type="button" className="brief-trigger" aria-expanded={openSection === "source"} aria-controls="course-source" onClick={() => setOpenSection(openSection === "source" ? null : "source")}><span className="brief-number">01</span><span className="brief-trigger-copy"><strong>기획 교안</strong><small>{sampleSource ? "샘플 교안 · 고객 응대 기본" : sourceFile ? sourceFile.name : "원본 파일을 선택해 주세요"}</small></span><ChevronDown size={18}/></button>
-            <div id="course-source" className="brief-content" hidden={openSection !== "source"}><p>기획자가 작성한 교안을 선택해 주세요.</p>
-            {!sampleSource && !sourceFile && <p className="guide-caption">① 먼저 기획 교안 파일을 선택해 주세요.</p>}<label className={`source-upload ${!sampleSource && !sourceFile ? "guide-focus" : ""}`}><Upload size={18}/><span>{sourceFile || sampleSource ? "파일 다시 선택" : "교안 파일 선택"}</span><input type="file" accept=".ppt,.pptx,.pdf,.doc,.docx,.txt" onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; if (file.size > 20 * 1024 * 1024) { setSourceError("20MB 이하의 파일을 선택해 주세요."); return; } setSourceError(""); setSampleSource(false); setSourceFile(file); setOpenSection("reference"); }} /></label>
+            <div id="course-source" className="brief-content" hidden={openSection !== "source"}>
+            <label
+              className={`source-upload source-dropzone ${draggingSource ? "is-dragging" : ""}`}
+              onDragEnter={event => {
+                if (!event.dataTransfer.types.includes("Files")) return;
+                event.preventDefault();
+                sourceDragDepth.current++;
+                setDraggingSource(true);
+              }}
+              onDragOver={event => {
+                if (!event.dataTransfer.types.includes("Files")) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "copy";
+              }}
+              onDragLeave={() => {
+                sourceDragDepth.current = Math.max(0, sourceDragDepth.current - 1);
+                if (sourceDragDepth.current === 0) setDraggingSource(false);
+              }}
+              onDrop={event => {
+                event.preventDefault();
+                sourceDragDepth.current = 0;
+                setDraggingSource(false);
+                selectSourceFiles(event.dataTransfer.files);
+              }}
+            >
+              <Upload size={18} aria-hidden="true"/>
+              <span>{sourceFile || sampleSource ? "파일 다시 선택" : "교안 파일 선택"}</span>
+              <small>{draggingSource ? "여기에 파일을 놓으세요" : "파일을 여기로 끌어다 놓을 수도 있어요"}</small>
+              <input type="file" aria-label="교안 파일 선택" accept={sourceExtensions} onChange={event => {
+                selectSourceFiles(event.currentTarget.files);
+                event.currentTarget.value = "";
+              }}/>
+            </label>
             {sampleSource && <div className="sample-source"><strong>샘플 기획 내용</strong><p>고객 응대의 기본: 고객의 말을 끝까지 듣고 문의 내용을 정확히 확인한다. 고객 응대는 공감, 확인, 안내의 3단계로 진행한다.</p><small>사용 흐름을 보여주기 위한 예시 내용이며, 실제 업로드된 파일이 아닙니다.</small></div>}
             {sourceFile && <div className="source-file"><FileText size={16}/><span>{sourceFile.name}</span><button type="button" onClick={() => setSourceFile(null)} aria-label="선택 파일 제거"><X size={16}/></button></div>}
-            <p className="brief-hint">PPT·PDF·Word·텍스트 파일 선택 가능 · 최대 20MB<br/>선택한 파일은 서버에 전송되거나 분석되지 않습니다.</p><p role="status" className="course-error">{sourceError}</p>
+            <p className="brief-hint">PPT·PDF·Word·텍스트 파일 선택 가능 · 최대 20MB<br/>파일은 브라우저에서 선택되며, 교안 내용 가져오기는 준비 중입니다.</p><p role="status" className="course-error">{sourceError}</p>
             </div>
           </div>
           <div className="brief-section">

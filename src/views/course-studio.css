@@ -48,3 +48,27 @@
 .course-preview.reference .course-preview-inner > span, .course-preview.reference h3, .course-preview.reference.course-variant-cover p, .course-preview.reference.course-variant-section p { color: var(--course-ref-ink, white); }
 .course-palette-picker { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
 .course-palette-picker select { max-width: min(460px, 75%); padding: 6px; border: 1px solid #e3e0dc; border-radius: 8px; background: white; }
+
+.course-studio .source-dropzone {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 108px;
+  text-align: center;
+  border-style: dashed;
+  border-color: #c9c5c0;
+  word-break: keep-all;
+}
+
+.course-studio .source-dropzone small {
+  color: #666;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.course-studio .source-dropzone:hover,
+.course-studio .source-dropzone.is-dragging {
+  border-color: #246bfd;
+  background: #eef4ff;
+  color: #246bfd;
+}
