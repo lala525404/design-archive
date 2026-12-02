@@ -12,6 +12,7 @@ import { DetailView } from "../src/views/DetailView";
 import { UploadView } from "../src/views/UploadView";
 import { PromptStudioView } from "../src/views/PromptStudioView";
 import { DesignMakerView, makeDesignSample, makeDesignSampleOriginal } from "../src/views/DesignMakerView";
+import { EditorGuide } from "../src/components/EditorGuide";
 import { renderDesignSvg, resizeDesign } from "../src/lib/designEditor";
 import { CourseSlidePreview, courseSlideClassName, makeSampleSlides, makeTemplateSlide, sampleProgressAt, showSampleJobIndicator, slideTemplates, toggleReference } from "../src/views/CourseStudioView";
 import { LicenseManagementView } from "../src/views/LicenseManagementView";
@@ -25,6 +26,8 @@ import {
   withVersion,
 } from "../src/lib/versions";
 const noop = () => {};
+const guideHtml = renderToStaticMarkup(<EditorGuide guideId="test" steps={[{title:"안내", description:"도움말"}]}/>);
+assert.ok(guideHtml.includes("사용 방법") && guideHtml.includes('aria-expanded="false"'), "Guide can be reopened with an accessible button");
 const sampleSlides = makeSampleSlides();
 assert.deepEqual(sampleSlides.map(slide => slide.variant), ["cover", "contents", "section", "body", "table"], "Sample contains all five page types in order");
 assert.ok(sampleSlides[1].title && sampleSlides[1].body.includes("03"), "Contents slide retains its title and three items");
@@ -283,4 +286,5 @@ assert.ok(uploadHtml.includes("NAS 프로젝트 폴더"), "Upload asks for the N
 console.log(
   "PASS: search, 7 views, 40 samples, naming rule + legacy names, folder landing, services, NAS path, PC/MO, versions, AI news, paging",
 );
+
 

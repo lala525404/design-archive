@@ -3,9 +3,20 @@ import { ArrowLeft, ChevronDown, FileText, Plus, Printer, SlidersHorizontal, Tra
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { SampleNotice } from "../components/SampleNotice";
+import { EditorGuide } from "../components/EditorGuide";
 import { DesignAsset } from "../types";
 
 type SlideVariant = "cover" | "contents" | "section" | "body" | "table";
+const COURSE_PREVIEW_GUIDE = [
+  { title: "교안 파일 선택", description: "왼쪽 ‘교안’에서 기획 교안을 선택하세요. 현재 파일 분석은 준비 중입니다." },
+  { title: "참고 디자인 고르기", description: "‘참고’에서 아카이브 작업을 최대 3개까지 선택할 수 있어요." },
+  { title: "원하는 방향 적기", description: "‘요청’에서 반영할 점과 제외할 점을 적어요. 샘플 버튼으로 화면 흐름도 살펴볼 수 있습니다." },
+];
+const COURSE_REVIEW_GUIDE = [
+  { title: "수정할 페이지 선택", description: "왼쪽 목록에서 페이지를 선택하면 가운데에서 내용을 확인할 수 있어요." },
+  { title: "화면에서 바로 수정", description: "제목, 본문 또는 표의 셀을 눌러 수정하세요." },
+  { title: "페이지 추가와 저장", description: "페이지 추가에서 구성을 고를 수 있어요. 인쇄 화면을 통해 PDF로 저장할 수 있습니다." },
+];
 type Slide = { id: number; title: string; body: string; layout: "basic" | "split" | "reference"; variant?: SlideVariant; table?: string[][] };
 const makeSlide = (id: number): Slide => ({ id, title: "", body: "", layout: "basic" });
 export const SAMPLE_PAGE_COUNT = 5;
@@ -190,7 +201,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
           <button type="button" className="btn btn-primary course-pending" disabled>AI 교안 만들기 · 연결 준비 중</button><p className="brief-hint">입력한 요청은 아직 AI로 전송되지 않으며 미리보기에 적용되지 않습니다.</p>
         </section>
         <section className="course-design-stage" aria-label="디자인 방향 미리보기">
-          <div className="course-panel-heading"><div><span className="course-overline">디자인 방향</span><h2>미리보기</h2></div><span className="course-preview-label">{samplePreview ? "샘플 예시 · 16:9" : "16:9"}</span></div>
+          <div className="course-panel-heading"><div><span className="course-overline">디자인 방향</span><h2>미리보기</h2></div><div className="editor-heading-actions"><EditorGuide guideId="course-preview" steps={COURSE_PREVIEW_GUIDE} active={visible && stage === "preview"}/><span className="course-preview-label">{samplePreview ? "샘플 예시 · 16:9" : "16:9"}</span></div></div>
           <div className="course-preview-panel">
             {manualStarted ? slidePreview(false) : <div className="course-preview-empty"><FileText size={28}/><strong>디자인 예시가 여기에 표시됩니다</strong><p>샘플로 표지·목차·본문을 확인해 보세요.</p></div>}
           </div>
@@ -215,7 +226,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
         <div className="course-notice"><FileText size={18}/><span>{samplePreview ? "미리 제작한 샘플 5장입니다. 실제 전체 교안 자동 생성은 아직 연결되지 않았어요." : "기본 교안을 직접 편집하는 화면입니다. 자동 생성은 연결되지 않았어요."}</span></div>
         <div className="course-review">
           <aside className="review-pages" aria-label="교안 페이지"><h2>페이지 <span>{slides.length}</span></h2><div className="review-pages-list">{slides.map((slide, index) => <button key={slide.id} type="button" className={slide.id === current.id ? "active" : ""} aria-pressed={slide.id === current.id} onClick={() => setCurrentId(slide.id)}><div className="review-thumb"><CourseSlidePreview slide={slide} pageNumber={index + 1}/></div><span className="review-page-label"><small>{String(index + 1).padStart(2, "0")}</small><strong>{slide.title || "새 페이지"}</strong></span></button>)}</div><button type="button" className="review-add" aria-expanded={showTemplates} aria-controls="page-template-picker" onClick={() => setShowTemplates(open => !open)}><Plus size={16}/> 페이지 추가</button>{showTemplates && <div className="page-template-picker" id="page-template-picker"><p>추가할 페이지를 선택하세요</p>{slideTemplates.map(template => <button type="button" key={template.variant} onClick={() => addSlide(template.variant)}><span className={`page-template-mark mark-${template.variant}`} aria-hidden="true"/><span><strong>{template.label}</strong><small>{template.description}</small></span></button>)}</div>}</aside>
-          <section className="review-work" aria-label="페이지 내용 편집"><div className="review-topline"><div><strong>{slides.findIndex(s => s.id === current.id) + 1}페이지</strong><span>제목·내용이나 표의 셀을 눌러 수정하세요</span></div><button type="button" className="course-remove" onClick={removeSlide} disabled={slides.length === 1}><Trash2 size={15}/> 페이지 삭제</button></div><div className="review-canvas">{slidePreview(true)}</div><div className="review-actions"><p>수정한 내용은 새로고침하면 사라집니다.</p><button type="button" className="btn btn-primary" onClick={print}><Printer size={16}/> 인쇄 · PDF 저장</button></div><p role="status" className="course-error">{printError}</p></section>
+          <section className="review-work" aria-label="페이지 내용 편집"><div className="review-topline"><div><strong>{slides.findIndex(s => s.id === current.id) + 1}페이지</strong><span>제목·내용이나 표의 셀을 눌러 수정하세요</span></div><div className="editor-heading-actions"><EditorGuide guideId="course-review" steps={COURSE_REVIEW_GUIDE} active={visible && stage === "review"}/><button type="button" className="course-remove" onClick={removeSlide} disabled={slides.length === 1}><Trash2 size={15}/> 페이지 삭제</button></div></div><div className="review-canvas">{slidePreview(true)}</div><div className="review-actions"><p>수정한 내용은 새로고침하면 사라집니다.</p><button type="button" className="btn btn-primary" onClick={print}><Printer size={16}/> 인쇄 · PDF 저장</button></div><p role="status" className="course-error">{printError}</p></section>
         </div>
       </>}
     </main>

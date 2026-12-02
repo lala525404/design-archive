@@ -447,7 +447,8 @@ export const PromptStudioView: React.FC<PromptStudioViewProps> = (props) => {
       <button type="button" role="tab" aria-selected={mode === "prompt"} onClick={() => setMode("prompt")}>2차 디자인 만들기</button>
     </div>
     <div hidden={mode !== "course"}><CourseStudioView onBack={props.onBack} allAssets={props.allAssets} sampleJob={props.sampleJob} onStartSample={props.onStartSample} onResetSample={props.onResetSample} visible={props.visible !== false && mode === "course"} onCourseVisibilityChange={props.onCourseVisibilityChange} openJobRequest={props.openJobRequest} /></div>
-    <div hidden={mode !== "prompt"}><DesignMakerView allAssets={props.allAssets} onBack={props.onBack} requestedReferenceId={props.initialAsset?.id} openDesignRequest={props.openDesignRequest}/><details className="maker-legacy"><summary>기존 프롬프트 도구 열기</summary>{mode === "prompt" && <ImagePromptView {...props} />}</details></div>
+    <div hidden={mode !== "prompt"}><DesignMakerView allAssets={props.allAssets} onBack={props.onBack} requestedReferenceId={props.initialAsset?.id} openDesignRequest={props.openDesignRequest} visible={props.visible !== false && mode === "prompt"}/><details className="maker-legacy"><summary>기존 프롬프트 도구 열기</summary>{mode === "prompt" && <ImagePromptView {...props} />}</details></div>
   </>;
 };
+
 

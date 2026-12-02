@@ -3,10 +3,21 @@ import { ChevronDown, ChevronUp, Circle, Download, FlipHorizontal2, ImagePlus, L
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { SampleNotice } from "../components/SampleNotice";
+import { EditorGuide } from "../components/EditorGuide";
 import { DesignAsset } from "../types";
 import { clampNumber, DesignObject, renderDesignSvg, resizeDesign } from "../lib/designEditor";
 
-type Props = { allAssets: DesignAsset[]; onBack: () => void; requestedReferenceId?: string; openDesignRequest?: number; initialStage?: "brief" | "edit" };
+type Props = { allAssets: DesignAsset[]; onBack: () => void; requestedReferenceId?: string; openDesignRequest?: number; initialStage?: "brief" | "edit"; visible?: boolean };
+const DESIGN_BRIEF_GUIDE = [
+  { title: "작업 크기 정하기", description: "왼쪽 ‘요청’에서 가로와 세로 크기를 정하고 적용해 주세요." },
+  { title: "레퍼런스와 요청 입력", description: "아카이브 작업을 고른 뒤 반영할 점과 제외할 점을 적어 보세요." },
+  { title: "샘플로 먼저 살펴보기", description: "샘플로 전후를 비교하고 상세 수정 화면으로 넘어갈 수 있어요. AI 자동 생성은 준비 중입니다." },
+];
+const DESIGN_EDIT_GUIDE = [
+  { title: "요소 추가하기", description: "왼쪽 ‘요소’에서 텍스트·도형·이미지를 추가할 수 있어요." },
+  { title: "선택하고 수정하기", description: "작업 화면에서 요소를 누르면 편집 패널이 열려요. 끌어서 위치를 바꿀 수도 있습니다." },
+  { title: "이미지로 저장하기", description: "완성한 화면은 PNG로 저장하세요. 편집 내용은 새로고침하면 초기화됩니다." },
+];
 const INITIAL: DesignObject[] = [
   { id: "shape-1", kind: "rect", x: 600, y: 337, width: 1100, height: 575, rotation: 0, flipped: false, color: "#ffffff" },
   { id: "shape-2", kind: "circle", x: 925, y: 200, width: 200, height: 200, rotation: 0, flipped: false, color: "#A9D3FF" },
@@ -25,7 +36,7 @@ export const makeDesignSample = (width: number, height: number) => resizeDesign(
 export const makeDesignSampleOriginal = (width: number, height: number) => resizeDesign(SAMPLE_TEXT.map(item => ({ ...item })), 1200, 675, width, height);
 const objectName = (object: DesignObject) => object.kind === "text" ? (object.text || "텍스트").split("\n")[0].slice(0, 20) : object.kind === "rect" ? "사각형" : object.kind === "circle" ? "원형" : "업로드 이미지";
 
-export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openDesignRequest = 0, initialStage = "brief" }: Props) {
+export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openDesignRequest = 0, initialStage = "brief", visible = true }: Props) {
   const [width, setWidth] = useState(1200);
   const [height, setHeight] = useState(675);
   const [draftWidth, setDraftWidth] = useState("1200");
@@ -170,7 +181,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
           <p className="maker-note">샘플은 미리 제작한 예시라 요청을 바꿔도 자동으로 다시 만들어지지 않아요.</p>
         </aside>
         <section className="maker-brief-preview" aria-label="디자인 전후 비교">
-          <div className="maker-work-head"><div><strong>2. 디자인 확인하기</strong><span>{width} × {height} px</span></div></div>
+          <div className="maker-work-head"><div><strong>2. 디자인 확인하기</strong><span>{width} × {height} px</span></div><EditorGuide guideId="design-brief" steps={DESIGN_BRIEF_GUIDE} active={visible && stage === "brief"}/></div>
           {sampleMode ? <>
             <div className="maker-compare" aria-label="샘플 전후 선택"><button type="button" className={comparison === "before" ? "active" : ""} aria-pressed={comparison === "before"} onClick={() => setComparison("before")}>1단계 · 텍스트 초안</button><button type="button" className={comparison === "after" ? "active" : ""} aria-pressed={comparison === "after"} onClick={() => setComparison("after")}>2단계 · 디자인 적용 예시</button></div>
             <div className="maker-brief-canvas"><div className="maker-brief-art" role="img" aria-label={comparison === "before" ? "텍스트만 배치된 샘플 초안" : "레퍼런스 스타일을 반영해 미리 제작한 샘플 디자인"} dangerouslySetInnerHTML={{__html: renderDesignSvg(width, height, comparison === "before" ? "#ffffff" : background, comparison === "before" ? beforeObjects : objects)}}/></div>
@@ -209,7 +220,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
         </div>
       </aside>
       <section className="maker-work" aria-label="디자인 캔버스">
-        <div className="maker-work-head"><div><strong>작업 화면</strong><span>{width} × {height} px</span></div><button type="button" className="btn btn-primary" onClick={exportPng} disabled={busy || isLoadingImage}><Download size={16}/>{busy ? "저장 중" : "PNG 저장"}</button></div>
+        <div className="maker-work-head"><div><strong>작업 화면</strong><span>{width} × {height} px</span></div><div className="editor-heading-actions"><EditorGuide guideId="design-edit" steps={DESIGN_EDIT_GUIDE} active={visible && stage === "edit"}/><button type="button" className="btn btn-primary" onClick={exportPng} disabled={busy || isLoadingImage}><Download size={16}/>{busy ? "저장 중" : "PNG 저장"}</button></div></div>
         <div className="maker-canvas-wrap"><svg ref={svgRef} className="maker-svg" role="img" aria-label="디자인 편집 캔버스. 요소를 선택하거나 끌어서 이동할 수 있습니다." width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ background }} onPointerDown={event => { if (event.target === event.currentTarget) setSelectedId(null); }} onPointerMove={event => { if (!drag.current) return; const p = point(event); const active = drag.current; setObjects(current => current.map(object => object.id === active.id ? { ...object, x: clampNumber(p.x - active.dx, 0, width), y: clampNumber(p.y - active.dy, 0, height) } : object)); }} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
           {objects.map(object => <g key={object.id} transform={`translate(${object.x} ${object.y}) rotate(${object.rotation}) scale(${object.flipped ? -1 : 1} 1)`} role="button" tabIndex={0} aria-label={`${objectName(object)} 선택`} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedId(object.id); setToolPanel("properties"); } }} onPointerDown={event => { event.stopPropagation(); const svg = svgRef.current; if (!svg) return; const bounds = svg.getBoundingClientRect(); const x = (event.clientX - bounds.left) * width / bounds.width, y = (event.clientY - bounds.top) * height / bounds.height; drag.current = { id: object.id, dx: x - object.x, dy: y - object.y }; setSelectedId(object.id); setToolPanel("properties"); svg.setPointerCapture(event.pointerId); }} style={{ cursor: "move" }}>
             {object.kind === "rect" && <rect x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} rx={16} fill={object.color}/>}
