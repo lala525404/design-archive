@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowLeft, ChevronDown, FileText, Plus, Printer, Trash2, Upload, Search, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, FileText, Plus, Printer, SlidersHorizontal, Trash2, Upload, Search, X } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { SampleNotice } from "../components/SampleNotice";
@@ -78,6 +78,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   const [manualStarted, setManualStarted] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [openSection, setOpenSection] = useState<"source" | "reference" | "direction" | null>("source");
+  const [coursePanelOpen, setCoursePanelOpen] = useState(true);
   const [instructions, setInstructions] = useState("");
   const [exclusions, setExclusions] = useState("");
   const selectedReferences = referenceIds.map(id => allAssets.find(asset => asset.id === id)).filter((asset): asset is DesignAsset => Boolean(asset));
@@ -147,8 +148,14 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
       <PageTitle title={stage === "preview" ? "교안 만들기" : stage === "progress" ? "교안 제작 상태" : "교안 검토 · 내용 수정"} subtitle={stage === "preview" ? "기획 교안과 참고 디자인을 선택하고 디자인 방향을 확인해 보세요." : stage === "progress" ? "샘플 제작 흐름을 체험해 보세요." : "페이지를 선택하고 제목이나 내용을 직접 수정해 보세요."} onBack={stage === "preview" ? onBack : () => setStage("preview")} />
       {stage === "preview" ? <>
       <SampleNotice onClick={loadSample}/>
-      <div className="course-workspace">
-        <section className="course-editor" aria-label="교안 편집">
+      <div className={`course-workspace course-editor-shell ${coursePanelOpen ? "" : "course-panel-collapsed"}`}>
+        <nav className="editor-rail" aria-label="교안 제작 도구">
+          <button type="button" aria-pressed={coursePanelOpen && openSection === "source"} onClick={() => { setCoursePanelOpen(true); setOpenSection("source"); }}><FileText size={20}/><span>교안</span></button>
+          <button type="button" aria-pressed={coursePanelOpen && openSection === "reference"} onClick={() => { setCoursePanelOpen(true); setOpenSection("reference"); }}><Search size={20}/><span>참고</span></button>
+          <button type="button" aria-pressed={coursePanelOpen && openSection === "direction"} onClick={() => { setCoursePanelOpen(true); setOpenSection("direction"); }}><SlidersHorizontal size={20}/><span>요청</span></button>
+          <button type="button" onClick={() => setCoursePanelOpen(value => !value)} aria-label={coursePanelOpen ? "도구 패널 접기" : "도구 패널 열기"}><span>{coursePanelOpen ? "접기" : "펼치기"}</span></button>
+        </nav>
+        <section className="course-editor" aria-label="교안 편집" hidden={!coursePanelOpen}>
           <div className="brief-section">
             <button type="button" className="brief-trigger" aria-expanded={openSection === "source"} aria-controls="course-source" onClick={() => setOpenSection(openSection === "source" ? null : "source")}><span className="brief-number">01</span><span className="brief-trigger-copy"><strong>기획 교안</strong><small>{sampleSource ? "샘플 교안 · 고객 응대 기본" : sourceFile ? sourceFile.name : "원본 파일을 선택해 주세요"}</small></span><ChevronDown size={18}/></button>
             <div id="course-source" className="brief-content" hidden={openSection !== "source"}><p>기획자가 작성한 교안을 선택해 주세요.</p>
@@ -214,3 +221,4 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
     </main>
   );
 }
+

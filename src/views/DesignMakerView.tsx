@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Circle, Download, FlipHorizontal2, ImagePlus, Square, Trash2, Type } from "lucide-react";
+import { ChevronDown, ChevronUp, Circle, Download, FlipHorizontal2, ImagePlus, Layers, Settings2, Square, Trash2, Type } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { SampleNotice } from "../components/SampleNotice";
@@ -44,6 +44,8 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   const [positive, setPositive] = useState("");
   const [negative, setNegative] = useState("");
   const [guideStep, setGuideStep] = useState(0);
+  const [toolPanel, setToolPanel] = useState<"settings" | "add" | "properties" | null>("add");
+  const [briefPanelOpen, setBriefPanelOpen] = useState(true);
   const priorDraft = useRef<{ objects: DesignObject[]; background: string; referenceId: string; referenceSearch: string; positive: string; negative: string; selectedId: string | null; width: number; height: number; draftWidth: string; draftHeight: string } | null>(null);
   const nextId = useRef(3);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -104,6 +106,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     const w = width * (kind === "text" ? 0.55 : 0.22), h = height * (kind === "text" ? 0.16 : 0.3);
     setObjects(current => [...current, { id, kind, x: width / 2, y: height / 2, width: w, height: h, rotation: 0, flipped: false, color: kind === "text" ? "#191919" : "#A9D3FF", ...(kind === "text" ? { text: "텍스트를 입력하세요", fontSize: Math.min(width, height) * 0.07, fontWeight: 700 } : {}), ...(imageData ? { imageData } : {}) }]);
     setSelectedId(id);
+    setToolPanel("properties");
   };
   const imageUpload = (file?: File, replaceId?: string) => {
     if (!file) return;
@@ -146,8 +149,9 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     <PageTitle title={stage === "brief" ? "2차 디자인 만들기" : "디자인 상세 수정"} subtitle={stage === "brief" ? "레퍼런스와 요청을 정하고 디자인 방향을 살펴보세요." : "요소를 선택해 위치와 색상, 텍스트를 수정해 보세요."} onBack={stage === "brief" ? (sampleMode ? exitSample : onBack) : () => setStage("brief")}/>
     {stage === "brief" ? <>
       <SampleNotice onClick={sampleMode ? exitSample : loadSample} active={sampleMode}/>
-      <div className={`maker-brief-grid ${width / height >= 2 ? "is-wide" : ""}`}>
-        <aside className="maker-panel maker-brief-settings">
+      <div className={`maker-brief-grid maker-brief-shell ${width / height >= 2 ? "is-wide" : ""} ${briefPanelOpen ? "" : "brief-collapsed"}`}>
+        <nav className="editor-rail" aria-label="디자인 요청 도구"><button type="button" aria-pressed={briefPanelOpen} onClick={() => setBriefPanelOpen(value => !value)}><Settings2 size={20}/><span>요청</span></button></nav>
+        <aside className="maker-panel maker-brief-settings" hidden={!briefPanelOpen}>
           <h2>1. 디자인 요청하기</h2><p className="maker-note">작업 크기와 참고 디자인을 고르고 원하는 방향을 적어 주세요.</p>
           <label className="maker-label">작업 크기 <span>픽셀</span></label>
           <div className="maker-size"><label>가로<input type="number" value={draftWidth} min="100" max="4096" onChange={event => setDraftWidth(event.target.value)} /></label><span>×</span><label>세로<input type="number" value={draftHeight} min="100" max="4096" onChange={event => setDraftHeight(event.target.value)} /></label></div>
@@ -178,10 +182,15 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     </> : <>
     <div className="maker-back-row"><button type="button" className="maker-outline" onClick={() => setStage("brief")}>← 디자인 방향으로 돌아가기</button>{sampleMode && <button type="button" className="maker-outline" onClick={exitSample}>샘플 종료</button>}<span>이 화면을 오가도 현재 작업은 유지됩니다.</span></div>
     <div className="maker-banner">직접 편집하는 체험 화면입니다. 레퍼런스 자동 분석과 AI 디자인 생성은 아직 연결되지 않았어요.</div>
-    <div className={`maker-layout ${width / height >= 2 ? "maker-wide" : ""}`}>
+    <div className={`maker-layout editor-shell ${toolPanel === null ? "editor-collapsed" : ""}`}>
+      <nav className="editor-rail" aria-label="디자인 도구">
+        <button type="button" aria-pressed={toolPanel === "settings"} onClick={() => setToolPanel(toolPanel === "settings" ? null : "settings")}><Settings2 size={20}/><span>설정</span></button>
+        <button type="button" aria-pressed={toolPanel === "add"} onClick={() => setToolPanel(toolPanel === "add" ? null : "add")}><Layers size={20}/><span>요소</span></button>
+        <button type="button" aria-pressed={toolPanel === "properties"} onClick={() => setToolPanel(toolPanel === "properties" ? null : "properties")}><Type size={20}/><span>편집</span></button>
+      </nav>
       <div className="maker-main-column">
-      <aside className="maker-panel maker-left">
-        <h2>작업 설정</h2>
+      <aside className="maker-panel maker-left" hidden={toolPanel !== "settings" && toolPanel !== "add"}>
+        <div hidden={toolPanel !== "settings"}><h2>작업 설정</h2>
         <label className="maker-label">작업 크기 <span>픽셀</span></label>
         <div className="maker-size"><label>가로<input type="number" value={draftWidth} min="100" max="4096" onChange={event => setDraftWidth(event.target.value)} /></label><span>×</span><label>세로<input type="number" value={draftHeight} min="100" max="4096" onChange={event => setDraftHeight(event.target.value)} /></label></div>
         <button type="button" className="maker-outline maker-full" onClick={applySize}>크기 적용</button>
@@ -192,14 +201,17 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
         {reference && <><div className="maker-reference"><div><DesignThumbnail asset={reference}/></div><span><strong>{reference.title}</strong><small>{reference.id} · {reference.type}</small></span></div><button type="button" className="maker-outline maker-full" onClick={applyReferenceColors}>등록된 색상 적용</button></>}
         <p className="maker-note">등록된 배경색과 포인트색을 적용할 수 있어요. 이미지 분석이나 레이아웃 자동 반영은 연결 전입니다.</p>
         <div className="maker-divider"/>
+        </div>
+        <div hidden={toolPanel !== "add"}>
         <h3>요소 추가</h3>
         <div className="maker-add"><button type="button" onClick={() => add("text")}><Type size={17}/>텍스트</button><button type="button" onClick={() => add("rect")}><Square size={17}/>사각형</button><button type="button" onClick={() => add("circle")}><Circle size={17}/>원형</button><label><ImagePlus size={17}/>이미지<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isLoadingImage} onChange={event => { imageUpload(event.target.files?.[0]); event.target.value = ""; }}/></label></div>
         <p className="maker-note">이미지는 PNG·JPG·WEBP, 최대 5MB입니다.</p>
+        </div>
       </aside>
       <section className="maker-work" aria-label="디자인 캔버스">
         <div className="maker-work-head"><div><strong>작업 화면</strong><span>{width} × {height} px</span></div><button type="button" className="btn btn-primary" onClick={exportPng} disabled={busy || isLoadingImage}><Download size={16}/>{busy ? "저장 중" : "PNG 저장"}</button></div>
         <div className="maker-canvas-wrap"><svg ref={svgRef} className="maker-svg" role="img" aria-label="디자인 편집 캔버스. 요소를 선택하거나 끌어서 이동할 수 있습니다." width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ background }} onPointerDown={event => { if (event.target === event.currentTarget) setSelectedId(null); }} onPointerMove={event => { if (!drag.current) return; const p = point(event); const active = drag.current; setObjects(current => current.map(object => object.id === active.id ? { ...object, x: clampNumber(p.x - active.dx, 0, width), y: clampNumber(p.y - active.dy, 0, height) } : object)); }} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
-          {objects.map(object => <g key={object.id} transform={`translate(${object.x} ${object.y}) rotate(${object.rotation}) scale(${object.flipped ? -1 : 1} 1)`} role="button" tabIndex={0} aria-label={`${objectName(object)} 선택`} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedId(object.id); } }} onPointerDown={event => { event.stopPropagation(); const svg = svgRef.current; if (!svg) return; const bounds = svg.getBoundingClientRect(); const x = (event.clientX - bounds.left) * width / bounds.width, y = (event.clientY - bounds.top) * height / bounds.height; drag.current = { id: object.id, dx: x - object.x, dy: y - object.y }; setSelectedId(object.id); svg.setPointerCapture(event.pointerId); }} style={{ cursor: "move" }}>
+          {objects.map(object => <g key={object.id} transform={`translate(${object.x} ${object.y}) rotate(${object.rotation}) scale(${object.flipped ? -1 : 1} 1)`} role="button" tabIndex={0} aria-label={`${objectName(object)} 선택`} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedId(object.id); setToolPanel("properties"); } }} onPointerDown={event => { event.stopPropagation(); const svg = svgRef.current; if (!svg) return; const bounds = svg.getBoundingClientRect(); const x = (event.clientX - bounds.left) * width / bounds.width, y = (event.clientY - bounds.top) * height / bounds.height; drag.current = { id: object.id, dx: x - object.x, dy: y - object.y }; setSelectedId(object.id); setToolPanel("properties"); svg.setPointerCapture(event.pointerId); }} style={{ cursor: "move" }}>
             {object.kind === "rect" && <rect x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} rx={16} fill={object.color}/>}
             {object.kind === "circle" && <ellipse cx={0} cy={0} rx={object.width / 2} ry={object.height / 2} fill={object.color}/>}
             {object.kind === "image" && <image href={object.imageData} x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} preserveAspectRatio="xMidYMid meet"/>}
@@ -208,11 +220,11 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
           </g>)}
         </svg></div>
         <p className="maker-work-hint">요소를 눌러 선택하고 드래그하세요. 이미지와 텍스트는 오른쪽에서 조정할 수 있어요.</p>
-        <div className="maker-layer-list" aria-label="작업 요소">{objects.map(object => <button key={object.id} type="button" className={selectedId === object.id ? "active" : ""} onClick={() => setSelectedId(object.id)}>{objectName(object)}</button>)}</div>
+        <div className="maker-layer-list" aria-label="작업 요소">{objects.map(object => <button key={object.id} type="button" className={selectedId === object.id ? "active" : ""} onClick={() => { setSelectedId(object.id); setToolPanel("properties"); }}>{objectName(object)}</button>)}</div>
         <p role="status" className="maker-feedback">{message}</p>
       </section>
       </div>
-      <aside className="maker-panel maker-properties">
+      <aside className="maker-panel maker-properties" hidden={toolPanel !== "properties"}>
         <h2>요소 편집</h2>
         {!selected ? <p className="maker-note">수정할 요소를 선택해 주세요.</p> : <>
           <div className="maker-selected">{objectName(selected)} <span>{selected.kind === "image" ? "이미지" : selected.kind === "text" ? "텍스트" : "도형"}</span></div>
@@ -232,3 +244,4 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     </>}
   </main>;
 }
+
