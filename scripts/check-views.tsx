@@ -68,6 +68,7 @@ assert.equal(scaledObject.fontSize, 40, "Resizing the canvas scales text");
 const exportedSvg = renderDesignSvg(200, 100, "#ffffff", [scaledObject]);
 assert.ok(exportedSvg.includes("&lt;제목&gt; &amp; 본문") && exportedSvg.includes("scale(-1 1)") && exportedSvg.includes("rotate(30)"), "SVG export escapes text and preserves flip and rotation");
 const makerBriefMarkup = renderToStaticMarkup(<DesignMakerView allAssets={assets} onBack={noop} />);
+assert.ok(makerBriefMarkup.includes("직접 제작 화면 열기"), "Brief screen links directly to the manual editor");
 assert.ok(makerBriefMarkup.includes("샘플로 사용해 보기") && makerBriefMarkup.includes("반영할 점") && makerBriefMarkup.includes("제외할 점"), "Brief includes sample and positive and negative inputs");
 const makerBefore = makeDesignSampleOriginal(1200, 675), makerAfter = makeDesignSample(1200, 675);
 assert.deepEqual(makerBefore.map(object => object.text), makerAfter.filter(object => object.kind === "text").map(object => object.text), "Before and after show the same text");

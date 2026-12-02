@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Circle, Download, FlipHorizontal2, ImagePlus, Layers, Settings2, Square, Trash2, Type, Copy, Lock, Unlock, MoreHorizontal, Sparkles, Undo2, Redo2, History } from "lucide-react";
+import { ChevronDown, ChevronUp, Circle, Download, FlipHorizontal2, ImagePlus, Layers, Settings2, Square, Trash2, Type, Copy, Lock, Unlock, MoreHorizontal, Sparkles, PenTool, Undo2, Redo2, History } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { SampleNotice } from "../components/SampleNotice";
@@ -262,7 +262,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     {stage === "brief" ? <>
       <SampleNotice onClick={sampleMode ? exitSample : loadSample} active={sampleMode}/>
       <div className={`maker-brief-grid maker-brief-shell ${width / height >= 2 ? "is-wide" : ""} ${briefPanelOpen ? "" : "brief-collapsed"}`}>
-        <nav className="editor-rail" aria-label="디자인 요청 도구"><button type="button" aria-pressed={briefPanelOpen} onClick={() => setBriefPanelOpen(value => !value)}><Settings2 size={20}/><span>요청</span></button></nav>
+        <nav className="editor-rail" aria-label="디자인 제작 도구"><button type="button" aria-pressed={briefPanelOpen} onClick={() => setBriefPanelOpen(value => !value)}><Settings2 size={20}/><span>요청</span></button><button type="button" onClick={() => { setToolPanel("add"); setStage("edit"); }} aria-label="직접 제작 화면 열기"><PenTool size={20}/><span>직접 제작</span></button></nav>
         <aside className="maker-panel maker-brief-settings" hidden={!briefPanelOpen}>
           <h2>1. 디자인 요청하기</h2><p className="maker-note">작업 크기와 참고 디자인을 고르고 원하는 방향을 적어 주세요.</p>
           <label className="maker-label">작업 크기 <span>픽셀</span></label>
@@ -287,7 +287,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
             <div className="maker-compare" aria-label="샘플 전후 선택"><button type="button" className={comparison === "before" ? "active" : ""} aria-pressed={comparison === "before"} onClick={() => setComparison("before")}>1단계 · 텍스트 초안</button><button type="button" className={comparison === "after" ? "active" : ""} aria-pressed={comparison === "after"} onClick={() => setComparison("after")}>2단계 · 디자인 적용 예시</button></div>
             <div className="maker-brief-canvas"><div className="maker-brief-art" role="img" aria-label={comparison === "before" ? "텍스트만 배치된 샘플 초안" : "레퍼런스 스타일을 반영해 미리 제작한 샘플 디자인"} dangerouslySetInnerHTML={{__html: renderDesignSvg(width, height, comparison === "before" ? "#ffffff" : background, comparison === "before" ? beforeObjects : objects)}}/></div>
             <div className="maker-brief-footer"><p>{comparison === "before" ? "1단계: 텍스트만 있는 초안을 확인하세요." : "2단계: 색채학 레퍼런스 스타일을 반영한 샘플입니다."}</p>{comparison === "before" ? <button type="button" className="btn btn-primary" onClick={() => setComparison("after")}>다음 · 디자인 적용 예시</button> : <button type="button" className="btn btn-primary" onClick={() => setStage("edit")}>샘플 확정 · 상세 수정</button>}</div>
-          </> : <><div className="maker-brief-empty"><strong>디자인 결과를 여기에서 확인해요</strong><p>샘플 버튼을 눌러 텍스트 초안과 디자인 적용 예시를 비교해 보세요.</p></div><div className="maker-brief-footer"><p>직접 요소를 조합해 작업할 수도 있어요.</p><button type="button" className="btn" onClick={() => setStage("edit")}>직접 편집 시작</button></div></>}
+          </> : <><div className="maker-brief-empty"><strong>디자인 결과를 여기에서 확인해요</strong><p>샘플 버튼을 눌러 텍스트 초안과 디자인 적용 예시를 비교해 보세요.</p></div><div className="maker-brief-footer"><p>왼쪽 직접 제작에서도 작업 화면을 열 수 있어요.</p><button type="button" className="btn" onClick={() => setStage("edit")}>직접 편집 시작</button></div></>}
           <p role="status" className="maker-feedback">{message}</p>
         </section>
       </div>
