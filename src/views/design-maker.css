@@ -89,3 +89,11 @@
 /* 개체의 마우스 포커스는 선택선으로 표시하고, 키보드 탐색에는 포커스 표시를 유지합니다. */
 .maker-svg > g[role="button"]:focus { outline: none; }
 .maker-svg > g[role="button"]:focus-visible { outline: 2px solid #246bfd; outline-offset: 2px; }
+.maker-corners { margin-top: 16px; }
+.maker-corners-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+.maker-corners-head button { border: 1px solid #b8cbfb; border-radius: 7px; padding: 5px 8px; background: #f4f7ff; color: #246bfd; font-size: 11px; cursor: pointer; }
+.maker-corners-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+.maker-corners-grid label { min-width: 0; color: #666; font-size: 11px; }
+.maker-corners-grid label > span { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.maker-corners-grid input { width: 100%; min-width: 0; padding: 8px; border: 1px solid #e3e0dc; border-radius: 7px; font: inherit; font-size: 13px; }
+.maker-corners-grid small { color: #777; }

@@ -5,9 +5,15 @@ export type DesignObject = {
   rotation: number; flipped: boolean; color: string;
   text?: string; fontSize?: number; fontWeight?: number; imageData?: string;
   locked?: boolean; fontFamily?: "Pretendard" | "serif" | "sans-serif";
-  cornerRadius?: number; originalImageData?: string; originalImageRatio?: number;
+  cornerRadius?: number; cornerRadii?: [number, number, number, number]; originalImageData?: string; originalImageRatio?: number;
 };
 
+export function rectanglePath(object: Pick<DesignObject, "width" | "height" | "cornerRadius" | "cornerRadii">): string {
+  const w = object.width, h = object.height, limit = Math.min(w, h) / 2;
+  const [tl, tr, br, bl] = (object.cornerRadii || Array(4).fill(object.cornerRadius || 0)).map(radius => Math.max(0, Math.min(radius || 0, limit)));
+  const l = -w / 2, r = w / 2, t = -h / 2, b = h / 2;
+  return `M ${l + tl} ${t} H ${r - tr} Q ${r} ${t} ${r} ${t + tr} V ${b - br} Q ${r} ${b} ${r - br} ${b} H ${l + bl} Q ${l} ${b} ${l} ${b - bl} V ${t + tl} Q ${l} ${t} ${l + tl} ${t} Z`;
+}
 export type ShapeKind = "flower" | "star" | "triangle" | "hexagon" | "heart";
 export function shapePath(kind: ShapeKind, width: number, height: number): string {
   if (kind === "heart") return `M 0 ${height * .44} C ${-width * .55} ${height * .08}, ${-width * .58} ${-height * .44}, ${-width * .25} ${-height * .44} C ${-width * .10} ${-height * .44}, 0 ${-height * .30}, 0 ${-height * .22} C 0 ${-height * .30}, ${width * .10} ${-height * .44}, ${width * .25} ${-height * .44} C ${width * .58} ${-height * .44}, ${width * .55} ${height * .08}, 0 ${height * .44} Z`;
@@ -30,7 +36,7 @@ export const clampNumber = (n: number, min: number, max: number) => Math.max(min
 export function resizeDesign(objects: DesignObject[], fromWidth: number, fromHeight: number, toWidth: number, toHeight: number): DesignObject[] {
   const xScale = toWidth / fromWidth;
   const yScale = toHeight / fromHeight;
-  return objects.map(object => ({ ...object, x: object.x * xScale, y: object.y * yScale, width: object.width * (object.kind === "image" ? Math.min(xScale, yScale) : xScale), height: object.height * (object.kind === "image" ? Math.min(xScale, yScale) : yScale), fontSize: object.fontSize ? object.fontSize * Math.min(xScale, yScale) : undefined, cornerRadius: object.cornerRadius ? object.cornerRadius * Math.min(xScale, yScale) : undefined }));
+  return objects.map(object => ({ ...object, x: object.x * xScale, y: object.y * yScale, width: object.width * (object.kind === "image" ? Math.min(xScale, yScale) : xScale), height: object.height * (object.kind === "image" ? Math.min(xScale, yScale) : yScale), fontSize: object.fontSize ? object.fontSize * Math.min(xScale, yScale) : undefined, cornerRadius: object.cornerRadius ? object.cornerRadius * Math.min(xScale, yScale) : undefined, cornerRadii: object.cornerRadii?.map(radius => radius * Math.min(xScale, yScale)) as DesignObject["cornerRadii"] }));
 }
 
 export function renderDesignSvg(width: number, height: number, background: string, objects: DesignObject[]) {
@@ -38,7 +44,7 @@ export function renderDesignSvg(width: number, height: number, background: strin
     const transform = `translate(${object.x} ${object.y}) rotate(${object.rotation}) scale(${object.flipped ? -1 : 1} 1)`;
     const fill = escapeSvgText(object.color);
     const x = -object.width / 2, y = -object.height / 2;
-    if (object.kind === "rect") return `<g transform="${transform}"><rect x="${x}" y="${y}" width="${object.width}" height="${object.height}" rx="${Math.max(0, Math.min(object.cornerRadius ?? 0, object.width / 2, object.height / 2))}" fill="${fill}"/></g>`;
+    if (object.kind === "rect") return `<g transform="${transform}"><path d="${rectanglePath(object)}" fill="${fill}"/></g>`;
     if (object.kind === "circle") return `<g transform="${transform}"><ellipse cx="0" cy="0" rx="${object.width / 2}" ry="${object.height / 2}" fill="${fill}"/></g>`;
     if (object.kind === "flower" || object.kind === "star" || object.kind === "triangle" || object.kind === "hexagon" || object.kind === "heart") return `<g transform="${transform}"><path d="${shapePath(object.kind, object.width, object.height)}" fill="${fill}"/></g>`;
     if (object.kind === "image") {
