@@ -4,6 +4,7 @@ export type DesignObject = {
   x: number; y: number; width: number; height: number;
   rotation: number; flipped: boolean; color: string;
   text?: string; fontSize?: number; fontWeight?: number; imageData?: string;
+  locked?: boolean; fontFamily?: "Pretendard" | "serif" | "sans-serif";
   cornerRadius?: number; originalImageData?: string; originalImageRatio?: number;
 };
 
@@ -31,7 +32,7 @@ export function renderDesignSvg(width: number, height: number, background: strin
     const lines = (object.text || "").split("\n");
     const first = -(lines.length - 1) * size * 0.6;
     const tspans = lines.map((line, i) => `<tspan x="0" y="${first + i * size * 1.2}">${escapeSvgText(line)}</tspan>`).join("");
-    return `<g transform="${transform}"><text text-anchor="middle" dominant-baseline="middle" font-family="Pretendard, sans-serif" font-size="${size}" font-weight="${object.fontWeight || 700}" fill="${fill}">${tspans}</text></g>`;
+    return `<g transform="${transform}"><text text-anchor="middle" dominant-baseline="middle" font-family="${object.fontFamily === "serif" ? "serif" : object.fontFamily === "sans-serif" ? "sans-serif" : "Pretendard, sans-serif"}" font-size="${size}" font-weight="${object.fontWeight || 700}" fill="${fill}">${tspans}</text></g>`;
   }).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${escapeSvgText(background)}"/>${elements}</svg>`;
 }
