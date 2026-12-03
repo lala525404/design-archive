@@ -226,11 +226,9 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   };
   return (
     <main className="page-shell course-studio">
+      <div className="course-title-row">
       <PageTitle title={stage === "preview" ? "교안 만들기" : stage === "progress" ? "교안 제작 상태" : "교안 검토 · 내용 수정"} subtitle={stage === "preview" ? "기획 교안과 참고 디자인을 선택하고 디자인 방향을 확인해 보세요." : stage === "progress" ? "샘플 제작 흐름을 체험해 보세요." : "페이지를 선택하고 제목이나 내용을 직접 수정해 보세요."} onBack={stage === "preview" ? onBack : () => setStage("preview")} />
-      {stage === "preview" ? <>
-      <SampleNotice onClick={loadSample}/>
-      <div className={`course-workspace course-editor-shell ${coursePanelOpen ? "" : "course-panel-collapsed"}`}>
-        <nav className="editor-rail course-progress" aria-label="교안 제작 진행 단계">
+        {stage === "preview" && <nav className="course-progress course-progress-top" aria-label="교안 제작 진행 단계">
           {([
             { key: "source", label: "교안", complete: Boolean(sourceFile || sampleSource) },
             { key: "reference", label: "참고", complete: referenceConfirmed && referenceIds.length > 0 },
@@ -252,7 +250,12 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
             </button>;
           })}
           <button type="button" className="course-progress-toggle" onClick={() => setCoursePanelOpen(value => !value)} aria-label={coursePanelOpen ? "도구 패널 접기" : "도구 패널 열기"} aria-expanded={coursePanelOpen}><span>{coursePanelOpen ? "접기" : "펼치기"}</span></button>
-        </nav>
+        </nav>}
+      </div>
+      {stage === "preview" ? <>
+      <SampleNotice onClick={loadSample}/>
+      <div className={`course-workspace course-editor-shell ${coursePanelOpen ? "" : "course-panel-collapsed"}`}>
+
         <section className="course-editor" aria-label="교안 편집" hidden={!coursePanelOpen}>
           <div className="brief-section">
             <button type="button" className="brief-trigger" aria-expanded={openSection === "source"} aria-controls="course-source" onClick={() => setOpenSection(openSection === "source" ? null : "source")}><span className="brief-number">01</span><span className="brief-trigger-copy"><strong>기획 교안</strong><small>{sampleSource ? "샘플 교안 · 고객 응대 기본" : sourceFile ? sourceFile.name : "원본 파일을 선택해 주세요"}</small></span><ChevronDown size={18}/></button>
