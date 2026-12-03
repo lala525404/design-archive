@@ -61,6 +61,26 @@ export function resizeDesign(objects: DesignObject[], fromWidth: number, fromHei
   return objects.map(object => ({ ...object, x: object.x * xScale, y: object.y * yScale, width: object.width * (object.kind === "image" ? Math.min(xScale, yScale) : xScale), height: object.height * (object.kind === "image" ? Math.min(xScale, yScale) : yScale), fontSize: object.fontSize ? object.fontSize * Math.min(xScale, yScale) : undefined, letterSpacing: object.letterSpacing !== undefined ? object.letterSpacing * Math.min(xScale, yScale) : undefined, cornerRadius: object.cornerRadius ? object.cornerRadius * Math.min(xScale, yScale) : undefined, cornerRadii: object.cornerRadii?.map(radius => radius * Math.min(xScale, yScale)) as DesignObject["cornerRadii"] }));
 }
 
+/** Resize from the object's centre while keeping its content proportional. */
+export function scaleObjectFromCenter(initial: DesignObject, requestedFactor: number): DesignObject {
+  const fontSize = initial.fontSize || 32;
+  const min = Math.max(10 / initial.width, 10 / initial.height, initial.kind === "text" ? 8 / fontSize : 0);
+  const max = Math.min(8192 / initial.width, 8192 / initial.height, initial.kind === "text" ? 1000 / fontSize : Infinity);
+  const factor = clampNumber(requestedFactor, Math.min(min, max), max);
+  return { ...initial, width: initial.width * factor, height: initial.height * factor,
+    ...(initial.kind === "text" ? { fontSize: fontSize * factor, letterSpacing: initial.letterSpacing === undefined ? undefined : initial.letterSpacing * factor } : {}) };
+}
+/** Prefer the bottom rotation handle, falling back to the top at the canvas edge. */
+export function rotationHandleSide(object: DesignObject, canvasWidth: number, canvasHeight: number, offset: number, radius: number): 1 | -1 {
+  const angle = object.rotation * Math.PI / 180;
+  const fits = (side: 1 | -1) => {
+    const distance = side * (object.height / 2 + offset);
+    const x = object.x - Math.sin(angle) * distance, y = object.y + Math.cos(angle) * distance;
+    return x >= radius && x <= canvasWidth - radius && y >= radius && y <= canvasHeight - radius;
+  };
+  return fits(1) || !fits(-1) ? 1 : -1;
+}
+
 /** Vertically center all lines around the text object's position. */
 export function textLineOffset(object: Pick<DesignObject, "fontSize" | "lineHeight">, index: number, count: number) {
   return (index - (count - 1) / 2) * (object.fontSize || 32) * (object.lineHeight ?? 1.2);

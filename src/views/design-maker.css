@@ -255,3 +255,8 @@
 .maker-number.maker-spacing input { margin-top: 0; min-width: 0; }
 
 .maker-quickbar .maker-spacing input { width: 56px; padding: 6px; border: 1px solid #e3e0dc; border-radius: 6px; font: inherit; }
+
+.maker-floating { max-width: calc(100% - 8px); }
+.maker-floating > button[aria-pressed="true"], .maker-floating > button[aria-expanded="true"] { background: #eef4ff; color: #246bfd; }
+.maker-rotate-menu input { display: block; width: 100%; margin-top: 5px; padding: 7px; border: 1px solid #e3e0dc; border-radius: 6px; font: inherit; }
+.maker-rotate-menu .maker-floating-group button { flex: 1; }
