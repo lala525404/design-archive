@@ -328,7 +328,6 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     <div className="maker-title-row">
     <PageTitle title={stage === "brief" ? "2차 디자인 만들기" : "디자인 상세 수정"} subtitle={stage === "brief" ? "레퍼런스와 요청을 정하고 디자인 방향을 살펴보세요." : "요소를 선택해 위치와 색상, 텍스트를 수정해 보세요."} onBack={stage === "brief" ? (sampleMode ? exitSample : onBack) : () => setStage("brief")}/>
       {stage === "brief" && <nav className="maker-top-actions" aria-label="디자인 제작 도구">
-        <button type="button" aria-expanded={briefPanelOpen} aria-controls="maker-request-panel" onClick={() => setBriefPanelOpen(value => !value)}><Settings2 size={17}/>{briefPanelOpen ? "요청 접기" : "요청 펼치기"}</button>
         <button type="button" onClick={() => { setToolPanel("add"); setStage("edit"); }} aria-label="직접 제작 화면 열기"><PenTool size={17}/>직접 제작</button>
       </nav>}
     </div>
@@ -336,7 +335,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
       <SampleNotice onClick={sampleMode ? exitSample : loadSample} active={sampleMode}/>
       <div className={`maker-brief-grid maker-brief-shell ${width / height >= 2 ? "is-wide" : ""} ${briefPanelOpen ? "" : "brief-collapsed"}`}>
         <aside id="maker-request-panel" className="maker-panel maker-brief-settings" hidden={!briefPanelOpen}>
-          <h2>1. 디자인 요청하기</h2><p className="maker-note">작업 크기와 참고 디자인을 고르고 원하는 방향을 적어 주세요.</p>
+          <div className="maker-request-heading"><h2>1. 디자인 요청하기</h2><button type="button" className="maker-request-toggle" aria-expanded="true" aria-controls="maker-request-panel" onClick={() => setBriefPanelOpen(false)}>접기</button></div><p className="maker-note">작업 크기와 참고 디자인을 고르고 원하는 방향을 적어 주세요.</p>
           <label className="maker-label">작업 크기 <span>픽셀</span></label>
           <div className="maker-size"><label>가로<input type="number" value={draftWidth} min="100" max="4096" onChange={event => setDraftWidth(event.target.value)} /></label><span>×</span><label>세로<input type="number" value={draftHeight} min="100" max="4096" onChange={event => setDraftHeight(event.target.value)} /></label></div>
           <p className="guide-caption" aria-live="polite">{!sampleMode && guideStep < 4 ? ["① 크기를 확인한 뒤 적용해 주세요.", "② 참고할 작업을 검색해 선택해 주세요.", "③ 반영할 점을 입력해 주세요.", "④ 제외할 점을 적거나 생략할 수 있어요."][guideStep] : "필요한 항목은 언제든 다시 수정할 수 있어요."}</p>
@@ -354,7 +353,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
           <p className="maker-note">샘플은 미리 제작한 예시라 요청을 바꿔도 자동으로 다시 만들어지지 않아요.</p>
         </aside>
         <section className="maker-brief-preview" aria-label="디자인 전후 비교">
-          <div className="maker-work-head"><div><strong>2. 디자인 확인하기</strong><span>{width} × {height} px</span></div><EditorGuide guideId="design-brief" steps={DESIGN_BRIEF_GUIDE} active={visible && stage === "brief"}/></div>
+          <div className="maker-work-head"><div>{!briefPanelOpen && <button type="button" className="maker-request-toggle" aria-expanded="false" aria-controls="maker-request-panel" onClick={() => setBriefPanelOpen(true)}>요청 펼치기</button>}<strong>2. 디자인 확인하기</strong><span>{width} × {height} px</span></div><EditorGuide guideId="design-brief" steps={DESIGN_BRIEF_GUIDE} active={visible && stage === "brief"}/></div>
           {sampleMode ? <>
             <div className="maker-compare" aria-label="샘플 전후 선택"><button type="button" className={comparison === "before" ? "active" : ""} aria-pressed={comparison === "before"} onClick={() => setComparison("before")}>1단계 · 텍스트 초안</button><button type="button" className={comparison === "after" ? "active" : ""} aria-pressed={comparison === "after"} onClick={() => setComparison("after")}>2단계 · 디자인 적용 예시</button></div>
             <div className="maker-brief-canvas"><div className="maker-brief-art" role="img" aria-label={comparison === "before" ? "텍스트만 배치된 샘플 초안" : "레퍼런스 스타일을 반영해 미리 제작한 샘플 디자인"} dangerouslySetInnerHTML={{__html: renderDesignSvg(width, height, comparison === "before" ? "#ffffff" : background, comparison === "before" ? beforeObjects : objects)}}/></div>

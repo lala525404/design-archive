@@ -178,3 +178,24 @@
   .maker-title-row .page-title { flex-basis: 100%; }
   .maker-top-actions { margin: 0 0 14px; flex-wrap: wrap; }
 }
+
+.maker-request-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.maker-panel .maker-request-heading h2 { margin: 0; }
+.maker-request-heading + .maker-note { margin-top: 10px; }
+.maker-request-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 32px;
+  padding: 6px 9px;
+  border: 1px solid #e3e0dc;
+  border-radius: 8px;
+  background: #fff;
+  color: #555;
+  font: 600 12px Pretendard, sans-serif;
+  cursor: pointer;
+}
+.maker-request-toggle:hover { border-color: #246bfd; color: #246bfd; }
+.maker-request-toggle:focus-visible { outline: 2px solid #246bfd; outline-offset: 2px; }
+.maker-brief-preview .maker-request-toggle { margin-right: 10px; }
