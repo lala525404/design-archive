@@ -199,3 +199,49 @@
 .maker-request-toggle:hover { border-color: #246bfd; color: #246bfd; }
 .maker-request-toggle:focus-visible { outline: 2px solid #246bfd; outline-offset: 2px; }
 .maker-brief-preview .maker-request-toggle { margin-right: 10px; }
+
+@media (min-width: 801px) {
+  .maker-layout.editor-shell .maker-left,
+  .maker-layout.editor-shell .maker-properties {
+    height: 100%;
+    max-height: none;
+    overflow: visible;
+  }
+  .maker-layout.editor-shell .maker-panel-content {
+    max-height: min(75vh, 850px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .maker-layout.editor-shell .editor-rail {
+    position: relative;
+    z-index: 1;
+    overflow: visible;
+  }
+  .maker-layout.editor-shell .editor-rail button { position: relative; }
+  .maker-layout.editor-shell .editor-rail button[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: -6px;
+    width: 8px;
+    height: 8px;
+    border-top: 2px solid #246bfd;
+    border-right: 2px solid #246bfd;
+    transform: translateY(-50%) rotate(45deg);
+    pointer-events: none;
+  }
+}
+@media (max-width: 800px) {
+  .maker-layout.editor-shell .editor-rail button { position: relative; }
+  .maker-layout.editor-shell .editor-rail button[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    bottom: 2px;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid #246bfd;
+    border-bottom: 2px solid #246bfd;
+    transform: rotate(45deg);
+    pointer-events: none;
+  }
+}

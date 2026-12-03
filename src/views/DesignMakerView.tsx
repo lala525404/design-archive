@@ -374,6 +374,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
       </nav>
       <div className="maker-main-column">
       <aside className="maker-panel maker-left" hidden={toolPanel !== "settings" && toolPanel !== "add" && toolPanel !== "chart"}>
+        <div className="maker-panel-content">
         <div hidden={toolPanel !== "settings"}><h2>작업 설정</h2>
         <label className="maker-label">작업 크기 <span>픽셀</span></label>
         <div className="maker-size"><label>가로<input type="number" value={draftWidth} min="100" max="4096" onChange={event => setDraftWidth(event.target.value)} /></label><span>×</span><label>세로<input type="number" value={draftHeight} min="100" max="4096" onChange={event => setDraftHeight(event.target.value)} /></label></div>
@@ -391,6 +392,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
         <h3>요소 추가</h3>
         <div className="maker-add"><button type="button" onClick={() => add("text")}><Type size={17}/>텍스트</button><button type="button" onClick={() => add("rect")}><Square size={17}/>사각형</button><button type="button" onClick={() => add("circle")}><Circle size={17}/>원형</button>{SHAPES.filter(shape => shape.kind !== "rect" && shape.kind !== "circle").map(shape => <button type="button" key={shape.kind} onClick={() => add(shape.kind)}><span className="maker-shape-symbol" aria-hidden="true">{shape.symbol}</span>{shape.name}</button>)}<label><ImagePlus size={17}/>이미지<input type="file" accept="image/png,image/jpeg,image/webp" disabled={isLoadingImage} onChange={event => { imageUpload(event.target.files?.[0]); event.target.value = ""; }}/></label></div>
         <p className="maker-note">이미지는 PNG·JPG·WEBP, 최대 5MB입니다.</p>
+        </div>
         </div>
       </aside>
       <section className="maker-work" aria-label="디자인 캔버스">
@@ -427,6 +429,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
       </section>
       </div>
       <aside className="maker-panel maker-properties" hidden={toolPanel !== "properties"}>
+        <div className="maker-panel-content">
         <h2>요소 편집</h2>
         {!selected ? <p className="maker-note">수정할 요소를 선택해 주세요.</p> : <>
           <div className="maker-selected">{objectName(selected)} <span>{selected.kind === "image" ? "이미지" : selected.kind === "text" ? "텍스트" : selected.kind === "chart" ? "차트" : "도형"}</span></div>
@@ -445,6 +448,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
           <p className="maker-note">위치는 요소 중심을 기준으로 합니다.</p></fieldset>
         </>}
         <div className="maker-divider"/><label className="maker-color">배경색<input type="color" value={background} onChange={event => setBackground(event.target.value)}/><span>{background.toUpperCase()}</span></label>
+        </div>
       </aside>
     </div>
     {splitTarget?.imageData && <ImageLayerSplitter imageData={splitTarget.imageData} onCancel={() => setSplitId(null)} onApply={applySplit}/>}
