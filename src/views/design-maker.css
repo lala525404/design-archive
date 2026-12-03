@@ -283,3 +283,8 @@
 .maker-color-history-swatch { aspect-ratio: 1; width: 100%; padding: 0; border: 1px solid #0003; border-radius: 6px; cursor: pointer; }
 .maker-color-history-swatch:hover, .maker-color-history-swatch:focus-visible { outline: 2px solid #246bfd; outline-offset: 2px; }
 .maker-color-empty { margin: 9px 0 2px; color: #888; font-size: 12px; }
+
+.maker-color-eyedropper { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; min-height: 34px; margin: -6px 0 14px; padding: 7px 9px; border: 1px solid #c7d8ff; border-radius: 7px; background: #f4f7ff; color: #245fdf; font: 600 12px Pretendard, sans-serif; cursor: pointer; }
+.maker-color-eyedropper:hover:not(:disabled) { background: #e8f0ff; }
+.maker-color-eyedropper:disabled { border-color: #e3e0dc; background: #f7f7f7; color: #999; cursor: not-allowed; }
+.maker-color-support { margin: -7px 0 12px; color: #777; font-size: 11px; line-height: 1.45; }

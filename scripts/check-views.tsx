@@ -1,3 +1,4 @@
+import { pickScreenColor, screenColorPicker } from "../src/lib/screenColor";
 import { rememberColor, parseRecentColors, RECENT_COLOR_LIMIT } from "../src/lib/recentColors";
 import { readDesignProject } from "../src/lib/designProject";
 import { jpegToPdf } from "../src/lib/designExport";
@@ -29,6 +30,22 @@ import {
   parseNasPath,
   withVersion,
 } from "../src/lib/versions";
+// Screen sampling must start immediately in the click handler and honor cancellation.
+let screenPickerOpened = false;
+let seenSignal: AbortSignal | undefined;
+class TestEyeDropper {
+  open(options?: {signal?: AbortSignal}) { screenPickerOpened = true; seenSignal = options?.signal; return Promise.resolve({sRGBHex:"#a1b2c3"}); }
+}
+const colorAbort = new AbortController();
+const sampledColor = pickScreenColor(TestEyeDropper, colorAbort.signal);
+assert.equal(screenPickerOpened, true, "Native picker starts synchronously for browser user activation");
+assert.equal(seenSignal, colorAbort.signal);
+assert.equal(await sampledColor, "#A1B2C3");
+class CancelEyeDropper { open() { return Promise.reject(new DOMException("Cancelled", "AbortError")); } }
+await assert.rejects(pickScreenColor(CancelEyeDropper), {name:"AbortError"});
+class InvalidEyeDropper { open() { return Promise.resolve({sRGBHex:"bad"}); } }
+await assert.rejects(pickScreenColor(InvalidEyeDropper), /Invalid color/);
+assert.equal(screenColorPicker(), null, "Unsupported or server environments fall back to manual color selection");
 const recentPalette = Array.from({length: 14}, (_, index) => `#${index.toString(16).padStart(6, "0")}`).reduce(rememberColor, [] as string[]);
 assert.equal(recentPalette.length, RECENT_COLOR_LIMIT);
 assert.equal(recentPalette[0], "#00000D");
