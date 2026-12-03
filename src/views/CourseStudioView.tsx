@@ -1,6 +1,6 @@
 import { COURSE_FILE_TYPES, importCourseText } from "../lib/courseImport";
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, FileText, Plus, Printer, SlidersHorizontal, Trash2, Upload, Search, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, FileText, Plus, Printer, SlidersHorizontal, Trash2, Upload, Search, X, Check } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { SampleNotice } from "../components/SampleNotice";
@@ -140,6 +140,8 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   const [search, setSearch] = useState("");
   const [referencePage, setReferencePage] = useState(0);
   const [referenceIds, setReferenceIds] = useState<string[]>([]);
+  const [referenceConfirmed, setReferenceConfirmed] = useState(false);
+  const [directionConfirmed, setDirectionConfirmed] = useState(false);
   const [paletteReferenceId, setPaletteReferenceId] = useState("");
   const [manualStarted, setManualStarted] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -177,6 +179,8 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
     setSourceFile(null);
     setSourceError("");
     setSampleSource(true);
+    setReferenceConfirmed(true);
+    setDirectionConfirmed(true);
     setSamplePreview(true);
     const sampleReference = allAssets.find(asset => asset.id === "asset-1");
     setReferenceIds(sampleReference ? [sampleReference.id] : []);
@@ -226,11 +230,28 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
       {stage === "preview" ? <>
       <SampleNotice onClick={loadSample}/>
       <div className={`course-workspace course-editor-shell ${coursePanelOpen ? "" : "course-panel-collapsed"}`}>
-        <nav className="editor-rail" aria-label="교안 제작 도구">
-          <button type="button" aria-pressed={coursePanelOpen && openSection === "source"} onClick={() => { setCoursePanelOpen(true); setOpenSection("source"); }}><FileText size={20}/><span>교안</span></button>
-          <button type="button" aria-pressed={coursePanelOpen && openSection === "reference"} onClick={() => { setCoursePanelOpen(true); setOpenSection("reference"); }}><Search size={20}/><span>참고</span></button>
-          <button type="button" aria-pressed={coursePanelOpen && openSection === "direction"} onClick={() => { setCoursePanelOpen(true); setOpenSection("direction"); }}><SlidersHorizontal size={20}/><span>요청</span></button>
-          <button type="button" onClick={() => setCoursePanelOpen(value => !value)} aria-label={coursePanelOpen ? "도구 패널 접기" : "도구 패널 열기"}><span>{coursePanelOpen ? "접기" : "펼치기"}</span></button>
+        <nav className="editor-rail course-progress" aria-label="교안 제작 진행 단계">
+          {([
+            { key: "source", label: "교안", complete: Boolean(sourceFile || sampleSource) },
+            { key: "reference", label: "참고", complete: referenceConfirmed && referenceIds.length > 0 },
+            { key: "direction", label: "요청", complete: directionConfirmed },
+          ] as const).map((step, index) => {
+            const active = openSection === step.key;
+            const status = active ? "현재 단계" : step.complete ? "완료" : "진행 전";
+            return <button
+              key={step.key}
+              type="button"
+              className={`course-progress-step ${step.complete ? "is-complete" : ""} ${active ? "is-current" : ""}`}
+              aria-label={`${index + 1}단계 ${step.label}, ${status}`}
+              aria-current={active ? "step" : undefined}
+              onClick={() => { setCoursePanelOpen(true); setOpenSection(step.key); }}
+            >
+              <span className="course-progress-marker" aria-hidden="true">{step.complete ? <Check size={15}/> : index + 1}</span>
+              <span>{step.label}</span>
+              <small aria-hidden="true">{active ? "현재" : step.complete ? "완료" : "대기"}</small>
+            </button>;
+          })}
+          <button type="button" className="course-progress-toggle" onClick={() => setCoursePanelOpen(value => !value)} aria-label={coursePanelOpen ? "도구 패널 접기" : "도구 패널 열기"} aria-expanded={coursePanelOpen}><span>{coursePanelOpen ? "접기" : "펼치기"}</span></button>
         </nav>
         <section className="course-editor" aria-label="교안 편집" hidden={!coursePanelOpen}>
           <div className="brief-section">
@@ -278,21 +299,21 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
             {openSection !== "reference" && selectedReferences.length > 0 && <div className="reference-summary" aria-label="선택한 레퍼런스">{selectedReferences.map(asset => <div className="reference-summary-item" key={asset.id} title={asset.title}><div className="reference-image"><DesignThumbnail asset={asset}/></div><span>{asset.title}</span></div>)}</div>}
             <div id="course-reference" className="brief-content" hidden={openSection !== "reference"}><p>마음에 드는 디자인을 1~3개 선택해 주세요. <strong>{referenceIds.length} / 3개</strong></p>
             {!sampleSource && sourceFile && referenceIds.length === 0 && <p className="guide-caption">② 작업을 검색하고 아래에서 선택해 주세요.</p>}<label className={`reference-search ${!sampleSource && sourceFile && referenceIds.length === 0 ? "guide-focus" : ""}`}><Search size={17}/><span className="sr-only">레퍼런스 검색</span><input value={search} onChange={event => { setSearch(event.target.value); setReferencePage(0); }} placeholder="작업명 · 요청번호 · 자산 ID" /></label>
-            {selectedReferences.length > 0 && <div className="selected-reference-list" aria-label="선택한 레퍼런스">{selectedReferences.map(asset => <div className="selected-reference" key={asset.id}><div className="reference-image"><DesignThumbnail asset={asset}/></div><div><strong>{asset.title}</strong><small>{asset.id} · {asset.type}{asset.device ? ` ${asset.device}` : ""} · {asset.version}</small></div><button type="button" aria-label={`${asset.title} 선택 해제`} onClick={() => setReferenceIds(ids => ids.filter(id => id !== asset.id))}><X size={16}/></button></div>)}</div>}
-            <div className="reference-results">{visibleReferences.map(asset => { const selected = referenceIds.includes(asset.id); return <button type="button" className={`reference-choice ${selected ? "is-selected" : ""}`} key={asset.id} aria-pressed={selected} aria-label={`${asset.title}, ${asset.type}${asset.device ? ` ${asset.device}` : ""}, ${asset.id}`} title={`${asset.title} · ${asset.type}${asset.device ? ` ${asset.device}` : ""} · ${asset.id}`} disabled={!selected && referenceIds.length >= 3} onClick={() => setReferenceIds(ids => toggleReference(ids, asset.id))}><div className="reference-image"><DesignThumbnail asset={asset}/>{selected && <span className="reference-selected-badge">선택됨</span>}</div><span className="reference-card-info"><strong>{asset.title}</strong><small>{asset.type}{asset.device ? ` · ${asset.device}` : ""}</small></span></button>})}{matches.length === 0 && <p>일치하는 작업이 없어요. 다른 검색어를 입력해 주세요.</p>}</div>
+            {selectedReferences.length > 0 && <div className="selected-reference-list" aria-label="선택한 레퍼런스">{selectedReferences.map(asset => <div className="selected-reference" key={asset.id}><div className="reference-image"><DesignThumbnail asset={asset}/></div><div><strong>{asset.title}</strong><small>{asset.id} · {asset.type}{asset.device ? ` ${asset.device}` : ""} · {asset.version}</small></div><button type="button" aria-label={`${asset.title} 선택 해제`} onClick={() => { setReferenceConfirmed(false); setReferenceIds(ids => ids.filter(id => id !== asset.id)); }}><X size={16}/></button></div>)}</div>}
+            <div className="reference-results">{visibleReferences.map(asset => { const selected = referenceIds.includes(asset.id); return <button type="button" className={`reference-choice ${selected ? "is-selected" : ""}`} key={asset.id} aria-pressed={selected} aria-label={`${asset.title}, ${asset.type}${asset.device ? ` ${asset.device}` : ""}, ${asset.id}`} title={`${asset.title} · ${asset.type}${asset.device ? ` ${asset.device}` : ""} · ${asset.id}`} disabled={!selected && referenceIds.length >= 3} onClick={() => { setReferenceConfirmed(false); setReferenceIds(ids => toggleReference(ids, asset.id)); }}><div className="reference-image"><DesignThumbnail asset={asset}/>{selected && <span className="reference-selected-badge">선택됨</span>}</div><span className="reference-card-info"><strong>{asset.title}</strong><small>{asset.type}{asset.device ? ` · ${asset.device}` : ""}</small></span></button>})}{matches.length === 0 && <p>일치하는 작업이 없어요. 다른 검색어를 입력해 주세요.</p>}</div>
             {matches.length > 4 && <div className="reference-pager"><button type="button" disabled={referencePage === 0} onClick={() => setReferencePage(page => page - 1)}>이전</button><span>{referencePage + 1} / {Math.ceil(matches.length / 4)}</span><button type="button" disabled={(referencePage + 1) * 4 >= matches.length} onClick={() => setReferencePage(page => page + 1)}>다음</button></div>}
             {referenceIds.length === 3 && <p className="brief-hint" role="status">최대 3개까지 선택할 수 있어요. 다른 작업을 선택하려면 기존 선택을 해제해 주세요.</p>}
             <p className="brief-hint">원본 이미지가 없는 작업은 샘플 그래픽으로 표시됩니다. 현재 ID는 임시 식별자이며, 요청번호는 여러 작업에 공통으로 쓰일 수 있어요.</p>
-            <button type="button" className={`brief-done ${!sampleSource && referenceIds.length > 0 ? "guide-focus" : ""}`} disabled={referenceIds.length === 0} onClick={() => setOpenSection("direction")}>선택 완료</button>
+            <button type="button" className={`brief-done ${!sampleSource && referenceIds.length > 0 ? "guide-focus" : ""}`} disabled={referenceIds.length === 0} onClick={() => { setReferenceConfirmed(true); setOpenSection("direction"); }}>선택 완료</button>
             </div>
           </div>
           <div className="brief-section">
             <button type="button" className="brief-trigger" aria-expanded={openSection === "direction"} aria-controls="course-direction" onClick={() => setOpenSection(openSection === "direction" ? null : "direction")}><span className="brief-number">03</span><span className="brief-trigger-copy"><strong>제작 방향</strong><small>{instructions || exclusions ? "작성한 내용을 확인하거나 수정하기" : "반영할 점과 제외할 점 입력"}</small></span><ChevronDown size={18}/></button>
             <div id="course-direction" className="brief-content" hidden={openSection !== "direction"}><p>참고할 요소와 적용하지 않을 요소를 짧고 구체적으로 적어 주세요.</p>
-            {!sampleSource && sourceFile && referenceIds.length > 0 && !instructions.trim() && <p className="guide-caption">③ 반영할 점을 적고 작성 완료를 눌러 주세요.</p>}<label className="course-field">반영할 점<textarea className={!sampleSource && sourceFile && referenceIds.length > 0 && !instructions.trim() ? "guide-focus" : ""} rows={2} value={instructions} onChange={event => setInstructions(event.target.value)} placeholder="예: 레퍼런스의 컬러 구성을 참고하고, 제목은 더 굵고 크게 만들어 주세요." maxLength={1000}/></label>
-            <label className="course-field">제외할 점 <span className="optional-label">선택</span><textarea rows={2} value={exclusions} onChange={event => setExclusions(event.target.value)} placeholder="예: 파란색, 장식 아이콘, 지나치게 긴 문장은 제외해 주세요." maxLength={1000}/></label>
+            {!sampleSource && sourceFile && referenceIds.length > 0 && !instructions.trim() && <p className="guide-caption">③ 반영할 점을 적고 작성 완료를 눌러 주세요.</p>}<label className="course-field">반영할 점<textarea className={!sampleSource && sourceFile && referenceIds.length > 0 && !instructions.trim() ? "guide-focus" : ""} rows={2} value={instructions} onChange={event => { setDirectionConfirmed(false); setInstructions(event.target.value); }} placeholder="예: 레퍼런스의 컬러 구성을 참고하고, 제목은 더 굵고 크게 만들어 주세요." maxLength={1000}/></label>
+            <label className="course-field">제외할 점 <span className="optional-label">선택</span><textarea rows={2} value={exclusions} onChange={event => { setDirectionConfirmed(false); setExclusions(event.target.value); }} placeholder="예: 파란색, 장식 아이콘, 지나치게 긴 문장은 제외해 주세요." maxLength={1000}/></label>
             <div className="prompt-example"><strong>이렇게 적으면 좋아요</strong><p>“레퍼런스의 차분한 컬러와 여백을 참고해 주세요. 제목은 더 굵게 하고, 파란색과 장식 아이콘은 제외해 주세요.”</p></div>
-            <button type="button" className={`brief-done ${!sampleSource && instructions.trim() ? "guide-focus" : ""}`} onClick={() => setOpenSection(null)}>작성 완료</button>
+            <button type="button" className={`brief-done ${!sampleSource && instructions.trim() ? "guide-focus" : ""}`} onClick={() => { setDirectionConfirmed(true); setOpenSection(null); }}>작성 완료</button>
             </div>
           </div>
           <button type="button" className="btn btn-primary course-pending" disabled>AI 교안 만들기 · 연결 준비 중</button><p className="brief-hint">선택한 레퍼런스의 등록 색상은 미리보기에서 적용할 수 있어요. 제작 요청 자동 반영은 준비 중입니다.</p>

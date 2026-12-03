@@ -91,3 +91,48 @@
 .course-studio .course-design-stage > .stage-action .btn {
   margin-left: auto;
 }
+
+/* 교안 제작 단계는 클릭해 언제든 다시 확인할 수 있습니다. */
+.course-studio .course-progress {
+  gap: 0;
+  padding: 12px 4px;
+}
+.course-studio .course-progress-step {
+  position: relative;
+  min-height: 76px;
+  gap: 3px;
+  color: #777;
+}
+.course-studio .course-progress-step:not(:nth-child(3))::after {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  height: 22px;
+  border-left: 1px solid #d7dce4;
+  content: "";
+  pointer-events: none;
+}
+.course-studio .course-progress-marker {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #c7ccd3;
+  border-radius: 50%;
+  background: #fff;
+  color: #777;
+  font-size: 12px;
+  font-weight: 700;
+}
+.course-studio .course-progress-step small { font-size: 10px; font-weight: 400; }
+.course-studio .course-progress-step.is-complete .course-progress-marker { border-color: #246bfd; background: #246bfd; color: #fff; }
+.course-studio .course-progress-step.is-current { background: #edf3ff; color: #246bfd; }
+.course-studio .course-progress-step.is-current .course-progress-marker { border: 2px solid #246bfd; color: #246bfd; }
+.course-studio .course-progress-step.is-current.is-complete .course-progress-marker { color: #fff; }
+.course-studio .course-progress-toggle { margin-top: 8px; }
+@media (max-width: 800px) {
+  .course-studio .course-progress { flex-direction: row; align-items: center; padding: 6px; }
+  .course-studio .course-progress-step { flex: 1; min-width: 70px; min-height: 62px; }
+  .course-studio .course-progress-step:not(:nth-child(3))::after { top: 19px; left: calc(50% + 18px); width: calc(100% - 36px); height: 0; border-left: 0; border-top: 1px solid #d7dce4; }
+  .course-studio .course-progress-toggle { margin: 0; }
+}
