@@ -22,6 +22,8 @@ export function readDesignProject(text: string): DesignProject {
     if (o.text !== undefined && typeof o.text !== "string") invalid();
     if (o.fontSize !== undefined && (!number(o.fontSize) || o.fontSize <= 0)) invalid();
     if (o.fontWeight !== undefined && !number(o.fontWeight)) invalid();
+    if (o.letterSpacing !== undefined && (!number(o.letterSpacing) || Math.abs(o.letterSpacing) > 1e7)) invalid();
+    if (o.lineHeight !== undefined && (!number(o.lineHeight) || o.lineHeight <= 0 || o.lineHeight > 10)) invalid();
     if (o.fontFamily !== undefined && !["Pretendard", "Noto Sans KR", "Noto Serif KR", "Nanum Gothic", "Nanum Myeongjo", "serif", "sans-serif"].includes(o.fontFamily)) invalid();
     if (o.locked !== undefined && typeof o.locked !== "boolean") invalid();
     if ((o.kind === "image" || o.imageData !== undefined) && !image(o.imageData)) invalid();

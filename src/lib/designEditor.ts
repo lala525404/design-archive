@@ -4,7 +4,7 @@ export type DesignObject = {
   kind: "text" | "rect" | "circle" | "image" | "flower" | "star" | "triangle" | "hexagon" | "heart" | "chart";
   x: number; y: number; width: number; height: number;
   rotation: number; flipped: boolean; color: string;
-  text?: string; fontSize?: number; fontWeight?: number; imageData?: string;
+  text?: string; fontSize?: number; fontWeight?: number; letterSpacing?: number; lineHeight?: number; imageData?: string;
   chartType?: "horizontal" | "vertical" | "line"; chartData?: {label: string; value: number; color?: string}[];
   locked?: boolean; fontFamily?: FontFamily | "serif" | "sans-serif";
   cornerRadius?: number; cornerRadii?: [number, number, number, number]; originalImageData?: string; originalImageRatio?: number;
@@ -58,7 +58,12 @@ export function renderChartContent(object: DesignObject): string {
 export function resizeDesign(objects: DesignObject[], fromWidth: number, fromHeight: number, toWidth: number, toHeight: number): DesignObject[] {
   const xScale = toWidth / fromWidth;
   const yScale = toHeight / fromHeight;
-  return objects.map(object => ({ ...object, x: object.x * xScale, y: object.y * yScale, width: object.width * (object.kind === "image" ? Math.min(xScale, yScale) : xScale), height: object.height * (object.kind === "image" ? Math.min(xScale, yScale) : yScale), fontSize: object.fontSize ? object.fontSize * Math.min(xScale, yScale) : undefined, cornerRadius: object.cornerRadius ? object.cornerRadius * Math.min(xScale, yScale) : undefined, cornerRadii: object.cornerRadii?.map(radius => radius * Math.min(xScale, yScale)) as DesignObject["cornerRadii"] }));
+  return objects.map(object => ({ ...object, x: object.x * xScale, y: object.y * yScale, width: object.width * (object.kind === "image" ? Math.min(xScale, yScale) : xScale), height: object.height * (object.kind === "image" ? Math.min(xScale, yScale) : yScale), fontSize: object.fontSize ? object.fontSize * Math.min(xScale, yScale) : undefined, letterSpacing: object.letterSpacing !== undefined ? object.letterSpacing * Math.min(xScale, yScale) : undefined, cornerRadius: object.cornerRadius ? object.cornerRadius * Math.min(xScale, yScale) : undefined, cornerRadii: object.cornerRadii?.map(radius => radius * Math.min(xScale, yScale)) as DesignObject["cornerRadii"] }));
+}
+
+/** Vertically center all lines around the text object's position. */
+export function textLineOffset(object: Pick<DesignObject, "fontSize" | "lineHeight">, index: number, count: number) {
+  return (index - (count - 1) / 2) * (object.fontSize || 32) * (object.lineHeight ?? 1.2);
 }
 
 export function renderDesignSvg(width: number, height: number, background: string, objects: DesignObject[]) {
@@ -76,9 +81,8 @@ export function renderDesignSvg(width: number, height: number, background: strin
     }
     const size = object.fontSize || 32;
     const lines = (object.text || "").split("\n");
-    const first = -(lines.length - 1) * size * 0.6;
-    const tspans = lines.map((line, i) => `<tspan x="0" y="${first + i * size * 1.2}">${escapeSvgText(line)}</tspan>`).join("");
-    return `<g transform="${transform}"><text text-anchor="middle" dominant-baseline="middle" font-family="${fontStack(object.fontFamily)}" font-size="${size}" font-weight="${object.fontWeight || 700}" fill="${fill}">${tspans}</text></g>`;
+    const tspans = lines.map((line, i) => `<tspan x="0" y="${textLineOffset(object, i, lines.length)}">${escapeSvgText(line)}</tspan>`).join("");
+    return `<g transform="${transform}"><text text-anchor="middle" dominant-baseline="middle" font-family="${fontStack(object.fontFamily)}" font-size="${size}" font-weight="${object.fontWeight || 700}" letter-spacing="${object.letterSpacing ?? 0}" fill="${fill}">${tspans}</text></g>`;
   }).join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${escapeSvgText(background)}"/>${elements}</svg>`;
 }

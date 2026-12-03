@@ -248,3 +248,10 @@
 
 .maker-prop-grid .maker-font-weight { grid-column: 1 / -1; }
 .maker-quickbar select[aria-label="글자 굵기"] { max-width: 200px; }
+
+.maker-spacing > span { display: inline-flex; align-items: center; gap: 3px; }
+.maker-spacing small { color: #777; font-size: 11px; }
+.maker-number.maker-spacing > span { display: flex; margin-top: 5px; }
+.maker-number.maker-spacing input { margin-top: 0; min-width: 0; }
+
+.maker-quickbar .maker-spacing input { width: 56px; padding: 6px; border: 1px solid #e3e0dc; border-radius: 6px; font: inherit; }

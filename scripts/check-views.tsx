@@ -32,6 +32,20 @@ const colorPixels = new Uint8ClampedArray([255,255,255,255, 255,255,255,255, 0,0
 assert.deepEqual(Array.from(selectConnectedColor(colorPixels,3,2,0,0,0)),[1,1,0,1,0,0], "Only adjacent matching pixels are selected");
 assert.deepEqual(Array.from(selectConnectedColor(colorPixels,3,2,2,1,0)),[0,0,0,0,0,1], "Disconnected matching pixels stay separate");
 assert.equal(selectConnectedColor(new Uint8ClampedArray([255,255,255,0]),1,1,0,0,30)[0],0,"Transparent seed selects nothing");
+// Spacing must survive project round-trips and match the SVG used for image/PDF export.
+const spacingText = { id:"spacing", kind:"text" as const, x:100, y:100, width:160, height:100, rotation:0, flipped:false, color:"#191919", text:"첫 줄\n둘째 줄", fontSize:40, letterSpacing:-2, lineHeight:1.5 };
+const spacingProject = {format:"design-archive", version:1, width:1200, height:675, background:"#ffffff", objects:[spacingText]};
+assert.deepEqual(readDesignProject(JSON.stringify(spacingProject)).objects[0], spacingText);
+const spacingSvg = renderDesignSvg(1200, 675, "#ffffff", [spacingText]);
+assert.match(spacingSvg, /letter-spacing="-2"/);
+assert.match(spacingSvg, /<tspan x="0" y="-30">첫 줄<\/tspan><tspan x="0" y="30">둘째 줄<\/tspan>/);
+const legacySpacingSvg = renderDesignSvg(1200, 675, "#ffffff", [{...spacingText, letterSpacing:undefined, lineHeight:undefined}]);
+assert.match(legacySpacingSvg, /letter-spacing="0"/);
+assert.match(legacySpacingSvg, /y="-24"/);
+const scaledSpacingText = resizeDesign([spacingText], 1200, 675, 2400, 1350)[0];
+assert.equal(scaledSpacingText.letterSpacing, -4);
+assert.equal(scaledSpacingText.lineHeight, 1.5);
+assert.throws(() => readDesignProject(JSON.stringify({...spacingProject, objects:[{...spacingText, lineHeight:0}]})));
 const testPdf = jpegToPdf(new Uint8Array([255,216,255,217]), 1200, 675);
 const pdfText = new TextDecoder("latin1").decode(testPdf);
 assert.ok(pdfText.startsWith("%PDF-1.4") && pdfText.includes("/MediaBox [0 0 900 506.25]") && pdfText.includes("/DCTDecode"), "PDF embeds image at matching aspect ratio");
