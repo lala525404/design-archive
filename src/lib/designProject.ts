@@ -22,7 +22,7 @@ export function readDesignProject(text: string): DesignProject {
     if (o.text !== undefined && typeof o.text !== "string") invalid();
     if (o.fontSize !== undefined && (!number(o.fontSize) || o.fontSize <= 0)) invalid();
     if (o.fontWeight !== undefined && !number(o.fontWeight)) invalid();
-    if (o.fontFamily !== undefined && !["Pretendard", "serif", "sans-serif"].includes(o.fontFamily)) invalid();
+    if (o.fontFamily !== undefined && !["Pretendard", "Noto Sans KR", "Noto Serif KR", "Nanum Gothic", "Nanum Myeongjo", "serif", "sans-serif"].includes(o.fontFamily)) invalid();
     if (o.locked !== undefined && typeof o.locked !== "boolean") invalid();
     if ((o.kind === "image" || o.imageData !== undefined) && !image(o.imageData)) invalid();
     if (o.originalImageData !== undefined && !image(o.originalImageData)) invalid();
