@@ -260,3 +260,26 @@
 .maker-floating > button[aria-pressed="true"], .maker-floating > button[aria-expanded="true"] { background: #eef4ff; color: #246bfd; }
 .maker-rotate-menu input { display: block; width: 100%; margin-top: 5px; padding: 7px; border: 1px solid #e3e0dc; border-radius: 6px; font: inherit; }
 .maker-rotate-menu .maker-floating-group button { flex: 1; }
+
+/* The palette is rendered above the editor, so it is not clipped by the sidebar. */
+.maker-color-picker { display: inline-flex; align-items: center; gap: 6px; line-height: 1.3; min-width: 0; }
+.maker-color-label { color: #333; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.maker-color-picker .maker-color-hex { color: #777; font-size: 11px; font-weight: 400; }
+.maker-color-trigger { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 3px; border: 1px solid #ddd; border-radius: 6px; background: #fff; cursor: pointer; }
+.maker-color-trigger > span { display: block; width: 100%; height: 100%; border: 1px solid #0002; border-radius: 3px; }
+.maker-color-trigger:hover, .maker-color-trigger[aria-expanded="true"] { border-color: #246bfd; outline: 2px solid #246bfd33; }
+.maker-color-trigger:disabled { opacity: .5; cursor: not-allowed; }
+.maker-chart-row .maker-color-trigger { width: 32px; height: 32px; padding: 3px; }
+.maker-color-popover { z-index: 2000; box-sizing: border-box; width: 242px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; padding: 14px; border: 1px solid #e3e0dc; border-radius: 12px; background: #fff; box-shadow: 0 8px 28px #19191924; color: #191919; font: 13px/1.4 Pretendard, sans-serif; }
+.maker-color-popover-head, .maker-color-history-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.maker-color-popover-head strong { font-size: 14px; }
+.maker-color-popover-head > button { width: 26px; height: 26px; border: 0; border-radius: 5px; background: transparent; color: #777; font-size: 20px; cursor: pointer; }
+.maker-color-custom { display: flex; align-items: center; gap: 8px; margin: 12px 0 16px; }
+.maker-color-custom input[type="color"] { width: 38px; height: 36px; padding: 2px; border: 1px solid #ddd; border-radius: 6px; background: #fff; cursor: pointer; }
+.maker-color-custom input[type="text"] { min-width: 0; flex: 1; height: 36px; box-sizing: border-box; padding: 6px 9px; border: 1px solid #ddd; border-radius: 6px; font: inherit; }
+.maker-color-history-head strong { font-size: 12px; }
+.maker-color-history-head span { color: #888; font-size: 11px; }
+.maker-color-history { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin-top: 9px; }
+.maker-color-history-swatch { aspect-ratio: 1; width: 100%; padding: 0; border: 1px solid #0003; border-radius: 6px; cursor: pointer; }
+.maker-color-history-swatch:hover, .maker-color-history-swatch:focus-visible { outline: 2px solid #246bfd; outline-offset: 2px; }
+.maker-color-empty { margin: 9px 0 2px; color: #888; font-size: 12px; }

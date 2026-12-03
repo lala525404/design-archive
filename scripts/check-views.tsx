@@ -1,3 +1,4 @@
+import { rememberColor, parseRecentColors, RECENT_COLOR_LIMIT } from "../src/lib/recentColors";
 import { readDesignProject } from "../src/lib/designProject";
 import { jpegToPdf } from "../src/lib/designExport";
 import { selectConnectedColor } from "../src/lib/imageLayers";
@@ -28,6 +29,17 @@ import {
   parseNasPath,
   withVersion,
 } from "../src/lib/versions";
+const recentPalette = Array.from({length: 14}, (_, index) => `#${index.toString(16).padStart(6, "0")}`).reduce(rememberColor, [] as string[]);
+assert.equal(recentPalette.length, RECENT_COLOR_LIMIT);
+assert.equal(recentPalette[0], "#00000D");
+assert.equal(recentPalette.at(-1), "#000002");
+const reusedPalette = rememberColor(recentPalette, "#00000a");
+assert.equal(reusedPalette[0], "#00000A");
+assert.equal(reusedPalette.length, RECENT_COLOR_LIMIT);
+assert.equal(reusedPalette.filter(color => color === "#00000A").length, 1);
+assert.deepEqual(rememberColor(reusedPalette, "not-a-color"), reusedPalette);
+assert.deepEqual(parseRecentColors('["#abcDEF", "#ABCDEF", "bad", "#123456"]'), ["#ABCDEF", "#123456"]);
+assert.deepEqual(parseRecentColors("not json"), []);
 const colorPixels = new Uint8ClampedArray([255,255,255,255, 255,255,255,255, 0,0,0,255, 255,255,255,255, 0,0,0,255, 255,255,255,255]);
 assert.deepEqual(Array.from(selectConnectedColor(colorPixels,3,2,0,0,0)),[1,1,0,1,0,0], "Only adjacent matching pixels are selected");
 assert.deepEqual(Array.from(selectConnectedColor(colorPixels,3,2,2,1,0)),[0,0,0,0,0,1], "Disconnected matching pixels stay separate");
@@ -125,6 +137,7 @@ const makerBefore = makeDesignSampleOriginal(1200, 675), makerAfter = makeDesign
 assert.deepEqual(makerBefore.map(object => object.text), makerAfter.filter(object => object.kind === "text").map(object => object.text), "Before and after show the same text");
 assert.ok(makerBefore.every(object => object.kind === "text") && makerAfter.some(object => object.kind === "circle"), "Sample contrasts text-only source with a designed result");
 const editorMarkup = renderToStaticMarkup(<DesignMakerView allAssets={assets} onBack={noop} initialStage="edit" />);
+assert.ok(editorMarkup.includes('aria-label="색상 선택"') && editorMarkup.includes('aria-label="배경색 선택"'), "Object and background colors expose palette controls");
 assert.equal((editorMarkup.match(/aria-label="크기 조절 손잡이"/g) || []).length, 4, "Selected text has four resize handles");
 assert.ok(editorMarkup.includes('aria-label="개체 좌우 반전"') && editorMarkup.includes('aria-label="개체 회전"'), "Object controls offer flip and rotation");
 const quickbarMarkup = editorMarkup.split('aria-label="선택한 개체 빠른 설정"')[1].split('class="maker-canvas-wrap"')[0];
