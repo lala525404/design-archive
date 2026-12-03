@@ -128,3 +128,12 @@
 .maker-export-menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 7px; border: 0; border-radius: 6px; background: white; text-align: left; cursor: pointer; }
 .maker-export-menu button:hover, .maker-export-menu button:focus-visible { background: #eef4ff; color: #246bfd; }
 .maker-export-menu small { color: #777; font-size: 11px; }
+
+/* 두 열 배치는 이 파일의 기본 편집기 규칙보다 뒤에서 적용합니다. */
+@media (min-width: 801px) {
+  .course-studio .course-workspace.course-editor-shell { grid-template-columns: 290px minmax(0, 1fr); }
+  .course-studio .course-workspace.course-editor-shell.course-panel-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
+  .course-studio .course-editor-shell .course-editor { grid-column: 1; border-left: 1px solid #e3e0dc; border-radius: 12px 0 0 12px; }
+  .course-studio .course-editor-shell .course-design-stage { grid-column: 2; }
+  .course-studio .course-editor-shell.course-panel-collapsed .course-design-stage { border-left: 1px solid #e3e0dc; border-radius: 12px; }
+}

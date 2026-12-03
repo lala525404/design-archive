@@ -189,13 +189,6 @@
   cursor: pointer;
 }
 .course-studio .course-progress-top button:focus-visible { outline: 2px solid #246bfd; outline-offset: 2px; }
-@media (min-width: 801px) {
-  .course-studio .course-workspace.course-editor-shell { grid-template-columns: 290px minmax(0, 1fr); }
-  .course-studio .course-workspace.course-editor-shell.course-panel-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
-  .course-studio .course-editor-shell .course-editor { grid-column: 1; border-left: 1px solid #e3e0dc; border-radius: 12px 0 0 12px; }
-  .course-studio .course-editor-shell .course-design-stage { grid-column: 2; }
-  .course-studio .course-editor-shell.course-panel-collapsed .course-design-stage { border-left: 1px solid #e3e0dc; border-radius: 12px; }
-}
 @media (max-width: 800px) {
   .course-title-row { flex-wrap: wrap; gap: 0; }
   .course-title-row .page-title { flex-basis: 100%; }
