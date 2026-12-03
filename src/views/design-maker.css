@@ -245,3 +245,6 @@
     pointer-events: none;
   }
 }
+
+.maker-prop-grid .maker-font-weight { grid-column: 1 / -1; }
+.maker-quickbar select[aria-label="글자 굵기"] { max-width: 200px; }

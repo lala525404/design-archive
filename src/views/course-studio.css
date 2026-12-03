@@ -197,4 +197,7 @@
 }
 
 .course-font-picker { display: inline-flex; align-items: center; gap: 6px; color: #555; font-size: 12px; white-space: nowrap; }
-.course-font-picker select { max-width: 140px; padding: 7px 9px; border: 1px solid #dedede; border-radius: 8px; background: #fff; color: #222; }
+.course-font-picker select { max-width: 180px; padding: 7px 9px; border: 1px solid #dedede; border-radius: 8px; background: #fff; color: #222; }
+
+.course-font-weight-override .course-preview :is(h3, p, span, th, td) { font-weight: var(--course-font-weight); }
+.course-preview-actions, .review-topline .editor-heading-actions { flex-wrap: wrap; justify-content: flex-end; }
