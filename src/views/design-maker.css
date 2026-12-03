@@ -137,3 +137,44 @@
   .course-studio .course-editor-shell .course-design-stage { grid-column: 2; }
   .course-studio .course-editor-shell.course-panel-collapsed .course-design-stage { border-left: 1px solid #e3e0dc; border-radius: 12px; }
 }
+
+.maker-title-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+.maker-title-row .page-title { min-width: 0; flex: 1; }
+.maker-top-actions { display: flex; flex: 0 0 auto; gap: 8px; margin-bottom: 16px; }
+.maker-top-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid #e3e0dc;
+  border-radius: 9px;
+  background: #fff;
+  color: #191919;
+  font: 600 13px Pretendard, sans-serif;
+  cursor: pointer;
+}
+.maker-top-actions button:hover { border-color: #246bfd; color: #246bfd; }
+.maker-top-actions button:focus-visible { outline: 2px solid #246bfd; outline-offset: 2px; }
+@media (min-width: 801px) {
+  .maker-brief-grid.maker-brief-shell { grid-template-columns: 260px minmax(0, 1fr); }
+  .maker-brief-grid.maker-brief-shell.brief-collapsed { grid-template-columns: 0 minmax(0, 1fr); }
+  .maker-brief-shell .maker-brief-settings { grid-column: 1; border-left: 1px solid #e3e0dc; border-radius: 12px 0 0 12px; }
+  .maker-brief-shell .maker-brief-preview { grid-column: 2; }
+  .maker-brief-shell.brief-collapsed .maker-brief-preview { border-left: 1px solid #e3e0dc; border-radius: 12px; }
+  .maker-brief-grid.maker-brief-shell.is-wide { grid-template-columns: minmax(0, 1fr); }
+  .maker-brief-shell.is-wide .maker-brief-preview { grid-column: 1; grid-row: 1; border-left: 1px solid #e3e0dc; border-radius: 12px 12px 0 0; }
+  .maker-brief-shell.is-wide .maker-brief-settings { grid-column: 1; grid-row: 2; }
+  .maker-brief-shell.is-wide.brief-collapsed .maker-brief-preview { border-radius: 12px; }
+}
+@media (max-width: 800px) {
+  .maker-title-row { flex-wrap: wrap; gap: 0; }
+  .maker-title-row .page-title { flex-basis: 100%; }
+  .maker-top-actions { margin: 0 0 14px; flex-wrap: wrap; }
+}
