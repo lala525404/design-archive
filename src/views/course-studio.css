@@ -201,3 +201,12 @@
 
 .course-font-weight-override .course-preview :is(h3, p, span, th, td) { font-weight: var(--course-font-weight); }
 .course-preview-actions, .review-topline .editor-heading-actions { flex-wrap: wrap; justify-content: flex-end; }
+
+.course-table-settings { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 12px 0; padding: 10px 12px; border: 1px solid #e3e0dc; border-radius: 9px; background: white; }
+.course-table-fill { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 12px; color: #555; }
+.course-table-fill label { display: inline-flex; align-items: center; gap: 6px; }
+.course-table-fill input[type=color] { width: 28px; height: 28px; padding: 2px; border: 1px solid #ddd; border-radius: 5px; background: white; }
+.course-table-fill input[type=range] { width: 100px; accent-color: #246bfd; }
+.course-table-fill strong { color: #246bfd; }
+
+.course-slide-table { background: transparent; }

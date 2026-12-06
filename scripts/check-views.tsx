@@ -18,8 +18,8 @@ import { UploadView } from "../src/views/UploadView";
 import { PromptStudioView } from "../src/views/PromptStudioView";
 import { DesignMakerView, makeDesignSample, makeDesignSampleOriginal } from "../src/views/DesignMakerView";
 import { EditorGuide } from "../src/components/EditorGuide";
-import { renderDesignSvg, resizeDesign, snapPosition, shapePath, rectanglePath, defaultShapeSize, renderChartContent, scaleObjectFromCenter, rotationHandleSide } from "../src/lib/designEditor";
-import { CourseSlidePreview, courseSlideClassName, makeSampleSlides, makeTemplateSlide, sampleProgressAt, showSampleJobIndicator, slideTemplates, toggleReference } from "../src/views/CourseStudioView";
+import { renderDesignSvg, resizeDesign, snapPosition, shapePath, rectanglePath, defaultShapeSize, renderChartContent, scaleObjectFromCenter, rotationHandleSide, gradientDefinition, renderImageContent, textAlignment } from "../src/lib/designEditor";
+import { CourseSlidePreview, courseSlideClassName, makeSampleSlides, makeTemplateSlide, sampleProgressAt, showSampleJobIndicator, slideTemplates, toggleReference, tableCellBackground } from "../src/views/CourseStudioView";
 import { LicenseManagementView } from "../src/views/LicenseManagementView";
 import { NamingRuleView } from "../src/views/NamingRuleView";
 import { SERVICES, guessType, normalizeTool } from "../src/lib/taxonomy";
@@ -63,8 +63,46 @@ assert.deepEqual(Array.from(selectConnectedColor(colorPixels,3,2,2,1,0)),[0,0,0,
 assert.equal(selectConnectedColor(new Uint8ClampedArray([255,255,255,0]),1,1,0,0,30)[0],0,"Transparent seed selects nothing");
 // Spacing must survive project round-trips and match the SVG used for image/PDF export.
 const spacingText = { id:"spacing", kind:"text" as const, x:100, y:100, width:160, height:100, rotation:0, flipped:false, color:"#191919", text:"첫 줄\n둘째 줄", fontSize:40, letterSpacing:-2, lineHeight:1.5 };
+// Object and chart transparency, shape gradients, alignment and effects stay in exported SVG.
+const gradientShape = {id:"gradient", kind:"rect" as const, x:50, y:50, width:80, height:40, rotation:0, flipped:false, color:"#FF0000", opacity:0.4, gradient:{enabled:true, endColor:"#0000FF", angle:0}};
+assert.match(gradientDefinition(gradientShape, "test-gradient"), /stop-color="#FF0000"/);
+const gradientSvg = renderDesignSvg(100, 100, "#ffffff", [gradientShape], 0);
+assert.match(gradientSvg, /<g opacity="0"><rect/);
+assert.match(gradientSvg, /opacity="0.4"/);
+assert.match(gradientSvg, /linearGradient id="export-gradient-0"/);
+assert.match(gradientSvg, /stop-color="#0000FF"/);
+assert.deepEqual(textAlignment({...spacingText, textAlign:"left"}), {anchor:"start", x:-80});
+assert.deepEqual(textAlignment({...spacingText, textAlign:"right"}), {anchor:"end", x:80});
+assert.deepEqual(textAlignment({...spacingText, textAlign:"none"}), {anchor:"middle", x:0});
+const alignedSvg = renderDesignSvg(1200,675,"#ffffff", [{...spacingText, textAlign:"right"}]);
+assert.match(alignedSvg, /text-anchor="end"/);
+assert.match(alignedSvg, /<tspan x="80"/);
+const tinyPng = "data:image/png;base64,iVBORw0KGgo=";
+const fxImage = {id:"img",kind:"image" as const,x:50,y:50,width:40,height:40,rotation:0,flipped:false,color:"#000000",imageData:tinyPng,imageEffects:{softEdge:8,shadow:true,reflection:true,glow:true,glowColor:"#FF00FF"}};
+const imageFx = renderImageContent(fxImage, "test-image");
+assert.match(imageFx, /feGaussianBlur/);
+assert.match(imageFx, /result="shadow"/);
+assert.match(imageFx, /flood-color="#FF00FF"/);
+assert.match(imageFx, /mask="url\(#test-image-mask\)"/);
+const withBackground = renderDesignSvg(100,100,"#ffffff",[],0.5,tinyPng);
+assert.match(withBackground, /<g opacity="0.5">/);
+assert.match(withBackground, /preserveAspectRatio="xMidYMid slice"/);
+assert.doesNotMatch(renderDesignSvg(100,100,"#ffffff",[],1,"https://bad.example/a.png"), /bad\.example/);
+const chartWithAlpha = {id:"chart-opacity", kind:"chart" as const, chartType:"horizontal" as const,x:0,y:0,width:100,height:100,rotation:0,flipped:false,color:"#FF0000",chartBackground:"#ABCDEF",chartBackgroundOpacity:0.25,chartData:[{label:"A",value:4,color:"#00FF00",opacity:0.3}]};
+const chartAlphaSvg = renderChartContent(chartWithAlpha);
+assert.match(chartAlphaSvg, /fill="#ABCDEF" fill-opacity="0.25"/);
+assert.match(chartAlphaSvg, /fill="#00FF00" fill-opacity="0.3"/);
+const tableSlide = {...makeTemplateSlide("table",1), tableHeaderColor:"#FF0000", tableHeaderOpacity:0.5, tableBodyOpacity:0};
+assert.equal(tableCellBackground(tableSlide,true), "rgba(255, 0, 0, 0.5)");
+assert.equal(tableCellBackground(tableSlide,false), "rgba(255, 255, 255, 0)");
 const spacingProject = {format:"design-archive", version:1, width:1200, height:675, background:"#ffffff", objects:[spacingText]};
 assert.deepEqual(readDesignProject(JSON.stringify(spacingProject)).objects[0], spacingText);
+const enhancedProject = {...spacingProject, backgroundOpacity:0, backgroundImage:tinyPng, objects:[gradientShape, fxImage, chartWithAlpha]};
+assert.deepEqual(readDesignProject(JSON.stringify(enhancedProject)).objects, enhancedProject.objects);
+assert.equal(readDesignProject(JSON.stringify(enhancedProject)).backgroundImage,tinyPng);
+assert.throws(() => readDesignProject(JSON.stringify({...enhancedProject, backgroundOpacity:2})));
+assert.throws(() => readDesignProject(JSON.stringify({...enhancedProject, backgroundImage:"https://bad.example/a.png"})));
+
 const spacingSvg = renderDesignSvg(1200, 675, "#ffffff", [spacingText]);
 assert.match(spacingSvg, /letter-spacing="-2"/);
 assert.match(spacingSvg, /<tspan x="0" y="-30">첫 줄<\/tspan><tspan x="0" y="30">둘째 줄<\/tspan>/);
@@ -154,6 +192,9 @@ const makerBefore = makeDesignSampleOriginal(1200, 675), makerAfter = makeDesign
 assert.deepEqual(makerBefore.map(object => object.text), makerAfter.filter(object => object.kind === "text").map(object => object.text), "Before and after show the same text");
 assert.ok(makerBefore.every(object => object.kind === "text") && makerAfter.some(object => object.kind === "circle"), "Sample contrasts text-only source with a designed result");
 const editorMarkup = renderToStaticMarkup(<DesignMakerView allAssets={assets} onBack={noop} initialStage="edit" />);
+assert.ok(editorMarkup.includes('aria-label="텍스트 정렬"') && editorMarkup.includes('정렬 없음'), "Text alignment options are visible");
+assert.ok(editorMarkup.includes('배경 이미지 추가') && editorMarkup.includes('작업 배경 투명도'), "Background image and transparency controls are present");
+
 assert.ok(editorMarkup.includes('aria-label="색상 선택"') && editorMarkup.includes('aria-label="배경색 선택"'), "Object and background colors expose palette controls");
 assert.equal((editorMarkup.match(/aria-label="크기 조절 손잡이"/g) || []).length, 4, "Selected text has four resize handles");
 assert.ok(editorMarkup.includes('aria-label="개체 좌우 반전"') && editorMarkup.includes('aria-label="개체 회전"'), "Object controls offer flip and rotation");
