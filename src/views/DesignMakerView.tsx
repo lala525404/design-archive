@@ -442,6 +442,11 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     setSelectedId(null);
     setObjectMenu(null);
   };
+  const previewFrameStyle = {
+    "--preview-width": `${width}px`,
+    "--preview-ratio": width / height,
+  } as React.CSSProperties;
+  const previewMessageOutside = width < 260 || height < 160 || width / height < 0.5 || width / height > 3;
   return <main className={`page-shell design-maker${workspace.expanded ? " workspace-expanded" : ""}`}>
     <div className="maker-title-row">
       <span className="workspace-expanded-label">2차 디자인 작업 화면</span>
@@ -480,9 +485,9 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
           <div className="maker-work-head"><div>{!briefPanelOpen && <button type="button" className="maker-request-toggle" aria-expanded="false" aria-controls="maker-request-panel" onClick={() => setBriefPanelOpen(true)}>요청 펼치기</button>}<strong>2. 디자인 확인하기</strong><span>{width} × {height} px</span></div><EditorGuide guideId="design-brief" steps={DESIGN_BRIEF_GUIDE} active={visible && stage === "brief"}/></div>
           {sampleMode ? <>
             <div className="maker-compare" aria-label="샘플 전후 선택"><button type="button" className={comparison === "before" ? "active" : ""} aria-pressed={comparison === "before"} onClick={() => setComparison("before")}>1단계 · 텍스트 초안</button><button type="button" className={comparison === "after" ? "active" : ""} aria-pressed={comparison === "after"} onClick={() => setComparison("after")}>2단계 · 디자인 적용 예시</button></div>
-            <div className="maker-brief-canvas"><div className="maker-brief-art" role="img" aria-label={comparison === "before" ? "텍스트만 배치된 샘플 초안" : "레퍼런스 스타일을 반영해 미리 제작한 샘플 디자인"} dangerouslySetInnerHTML={{__html: renderDesignSvg(width, height, comparison === "before" ? "#ffffff" : background, comparison === "before" ? beforeObjects : objects, comparison === "before" ? 1 : backgroundOpacity, comparison === "before" ? undefined : backgroundImage)}}/></div>
+            <div className="maker-brief-frame" style={previewFrameStyle}><div className="maker-brief-art" role="img" aria-label={comparison === "before" ? "텍스트만 배치된 샘플 초안" : "레퍼런스 스타일을 반영해 미리 제작한 샘플 디자인"} dangerouslySetInnerHTML={{__html: renderDesignSvg(width, height, comparison === "before" ? "#ffffff" : background, comparison === "before" ? beforeObjects : objects, comparison === "before" ? 1 : backgroundOpacity, comparison === "before" ? undefined : backgroundImage)}}/></div>
             <div className="maker-brief-footer"><p>{comparison === "before" ? "1단계: 텍스트만 있는 초안을 확인하세요." : "2단계: 색채학 레퍼런스 스타일을 반영한 샘플입니다."}</p>{comparison === "before" ? <button type="button" className="btn btn-primary" onClick={() => setComparison("after")}>다음 · 디자인 적용 예시</button> : <button type="button" className="btn btn-primary" onClick={() => setStage("edit")}>샘플 확정 · 상세 수정</button>}</div>
-          </> : <><div className="maker-brief-empty"><strong>디자인 결과를 여기에서 확인해요</strong><p>샘플 버튼을 눌러 텍스트 초안과 디자인 적용 예시를 비교해 보세요.</p></div><div className="maker-brief-footer"><p>상단 직접 제작에서 작업 화면을 열 수 있어요.</p><button type="button" className="btn" onClick={() => setStage("edit")}>직접 편집 시작</button></div></>}
+          </> : <><div className="maker-brief-frame maker-brief-empty" style={previewFrameStyle}>{!previewMessageOutside && <><strong>디자인 결과를 여기에서 확인해요</strong><p>샘플 버튼을 눌러 텍스트 초안과 디자인 적용 예시를 비교해 보세요.</p></>}</div>{previewMessageOutside && <p className="maker-note">디자인 결과를 여기에서 확인해요. 샘플 버튼을 눌러 예시를 비교해 보세요.</p>}<div className="maker-brief-footer"><p>상단 직접 제작에서 작업 화면을 열 수 있어요.</p><button type="button" className="btn" onClick={() => setStage("edit")}>직접 편집 시작</button></div></>}
           <p role="status" className="maker-feedback">{message}</p>
         </section>
       </div>
