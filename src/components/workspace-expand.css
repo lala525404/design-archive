@@ -1,0 +1,45 @@
+.workspace-expand-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  flex: none; min-height: 38px; padding: 8px 12px; border: 1px solid #b7cbfa;
+  border-radius: 9px; background: #fff; color: #245ed5; font: 600 13px Pretendard, sans-serif;
+  cursor: pointer;
+}
+.course-title-row .workspace-expand-button { margin-bottom: 20px; }
+.maker-title-row .workspace-expand-button { margin-bottom: 16px; }
+.workspace-expanded .workspace-expand-button, .workspace-expanded.course-studio .course-progress-top { margin-bottom: 0; }
+.workspace-expand-button:hover { background: #f0f5ff; }
+.workspace-expand-button:focus-visible { outline: 2px solid #246bfd; outline-offset: 2px; }
+.workspace-expanded.page-shell {
+  position: fixed; inset: 0; z-index: 1000; box-sizing: border-box;
+  width: 100%; max-width: none; height: 100dvh; margin: 0; padding: 12px 18px 24px;
+  overflow: auto; background: #fff; overscroll-behavior: contain;
+}
+.workspace-expanded .page-title { display: none; }
+.workspace-expanded .maker-title-row, .workspace-expanded .course-title-row {
+  min-height: 44px; margin-bottom: 10px; align-items: center; justify-content: space-between;
+}
+.workspace-expanded .maker-top-actions { margin-bottom: 0; }
+.workspace-expanded-label { display: none; color: #20242c; font-size: 15px; font-weight: 700; }
+.workspace-expanded .workspace-expanded-label { display: block; margin-right: auto; }
+.workspace-expanded.design-maker .maker-layout.editor-shell { min-height: calc(100dvh - 190px); }
+.workspace-expanded.design-maker .maker-svg { max-height: calc(100dvh - 250px); }
+.workspace-expanded.design-maker .maker-canvas-wrap { min-height: max(300px, calc(100dvh - 270px)); }
+.workspace-expanded.course-studio .course-workspace.course-editor-shell,
+.workspace-expanded.course-studio .course-review { height: calc(100dvh - 195px); min-height: 360px; }
+.workspace-expanded.course-studio .course-design-stage .course-preview,
+.workspace-expanded.course-studio .course-design-stage .course-preview-empty,
+.workspace-expanded.course-studio .review-canvas > .course-preview {
+  width: min(100%, calc((100dvh - 270px) * 16 / 9)); max-height: none;
+}
+@media (max-width: 800px) {
+  .workspace-expanded.page-shell { padding: 10px 12px 24px; }
+  .workspace-expanded .maker-title-row, .workspace-expanded .course-title-row { flex-wrap: wrap; gap: 8px; }
+  .workspace-expanded.course-studio .course-workspace.course-editor-shell,
+  .workspace-expanded.course-studio .course-review { height: auto; min-height: 0; }
+  .workspace-expanded.design-maker .maker-layout.editor-shell { min-height: 0; }
+  .workspace-expanded.design-maker .maker-svg { max-height: 65dvh; }
+  .workspace-expanded.design-maker .maker-canvas-wrap { min-height: 260px; }
+  .workspace-expanded.course-studio .course-design-stage .course-preview,
+  .workspace-expanded.course-studio .course-design-stage .course-preview-empty,
+  .workspace-expanded.course-studio .review-canvas > .course-preview { width: 100%; }
+}

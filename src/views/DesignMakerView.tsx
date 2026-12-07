@@ -1,3 +1,4 @@
+import { useExpandedWorkspace, WorkspaceExpandButton } from "../components/WorkspaceExpand";
 import { ColorPicker } from "../components/ColorPicker";
 import { rememberColor, parseRecentColors, RECENT_COLOR_STORAGE_KEY } from "../lib/recentColors";
 import { FONT_OPTIONS, fontStack, embeddedFontCss, fontWeights, nearestFontWeight, WEIGHT_LABELS } from "../lib/fonts";
@@ -61,6 +62,7 @@ const SHAPES = [{ kind: "rect", name: "사각형", symbol: "■" }, { kind: "cir
 const objectName = (object: DesignObject) => object.kind === "text" ? (object.text || "텍스트").split("\n")[0].slice(0, 20) : object.kind === "image" ? "업로드 이미지" : object.kind === "chart" ? "차트" : SHAPES.find(shape => shape.kind === object.kind)?.name || "도형";
 
 export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openDesignRequest = 0, initialStage = "brief", visible = true }: Props) {
+  const workspace = useExpandedWorkspace(visible);
   const [width, setWidth] = useState(1200);
   const [height, setHeight] = useState(675);
   const [draftWidth, setDraftWidth] = useState("1200");
@@ -413,12 +415,14 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   };
   const numeric = (label: string, value: number, field: keyof DesignObject, min: number, max: number) =>
     <label className="maker-number">{label}<input type="number" value={Math.round(value)} min={min} max={max} onChange={event => { const n = event.target.valueAsNumber; if (Number.isFinite(n)) { const v = clampNumber(n, min, max); if (selected?.kind === "image" && field === "width") change({ width: v, height: v * selected.height / selected.width }); else if (selected?.kind === "image" && field === "height") change({ height: v, width: v * selected.width / selected.height }); else change({ [field]: v }); } }}/></label>;
-  return <main className="page-shell design-maker">
+  return <main className={`page-shell design-maker${workspace.expanded ? " workspace-expanded" : ""}`}>
     <div className="maker-title-row">
+      <span className="workspace-expanded-label">2차 디자인 작업 화면</span>
     <PageTitle title={stage === "brief" ? "2차 디자인 만들기" : "디자인 상세 수정"} subtitle={stage === "brief" ? "레퍼런스와 요청을 정하고 디자인 방향을 살펴보세요." : "요소를 선택해 위치와 색상, 텍스트를 수정해 보세요."} onBack={stage === "brief" ? (sampleMode ? exitSample : onBack) : () => setStage("brief")}/>
       {stage === "brief" && <nav className="maker-top-actions" aria-label="디자인 제작 도구">
         <button type="button" onClick={() => { setToolPanel("add"); setStage("edit"); }} aria-label="직접 제작 화면 열기"><PenTool size={17}/>직접 제작</button>
       </nav>}
+      <WorkspaceExpandButton expanded={workspace.expanded} onChange={workspace.setExpanded} buttonRef={workspace.toggleRef}/>
     </div>
     {stage === "brief" ? <>
       <SampleNotice onClick={sampleMode ? exitSample : loadSample} active={sampleMode}/>

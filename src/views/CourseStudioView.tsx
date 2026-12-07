@@ -1,3 +1,4 @@
+import { useExpandedWorkspace, WorkspaceExpandButton } from "../components/WorkspaceExpand";
 import { FONT_OPTIONS, FontFamily, fontStack, embeddedFontCss, fontWeights, nearestFontWeight, WEIGHT_LABELS } from "../lib/fonts";
 import { COURSE_FILE_TYPES, importCourseText } from "../lib/courseImport";
 import React, { useEffect, useRef, useState } from "react";
@@ -94,6 +95,7 @@ export const sampleProgressAt = (elapsedMs: number) => Math.min(SAMPLE_PAGE_COUN
 export const showSampleJobIndicator = (courseVisible: boolean, status: SampleJob["status"]) => !courseVisible && status !== "idle";
 const idleJob: SampleJob = { status: "idle", startedAt: 0, progress: 0 };
 export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onStartSample, onResetSample, visible = true, onCourseVisibilityChange, openJobRequest = 0 }: { onBack: () => void; allAssets: DesignAsset[]; sampleJob?: SampleJob; onStartSample?: () => void; onResetSample?: () => void; visible?: boolean; onCourseVisibilityChange?: (visible: boolean) => void; openJobRequest?: number }) {
+  const workspace = useExpandedWorkspace(visible);
   const [slides, setSlides] = useState<Slide[]>([makeSlide(1)]);
   const [currentId, setCurrentId] = useState(1);
   const [printError, setPrintError] = useState("");
@@ -242,8 +244,9 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
     win.print();
   };
   return (
-    <main className="page-shell course-studio">
+    <main className={`page-shell course-studio${workspace.expanded ? " workspace-expanded" : ""}`}>
       <div className="course-title-row">
+      <span className="workspace-expanded-label">교안 작업 화면</span>
       <PageTitle title={stage === "preview" ? "교안 만들기" : stage === "progress" ? "교안 제작 상태" : "교안 검토 · 내용 수정"} subtitle={stage === "preview" ? "기획 교안과 참고 디자인을 선택하고 디자인 방향을 확인해 보세요." : stage === "progress" ? "샘플 제작 흐름을 체험해 보세요." : "페이지를 선택하고 제목이나 내용을 직접 수정해 보세요."} onBack={stage === "preview" ? onBack : () => setStage("preview")} />
         {stage === "preview" && <nav className="course-progress course-progress-top" aria-label="교안 제작 진행 단계">
           {([
@@ -268,6 +271,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
           })}
           <button type="button" className="course-progress-toggle" onClick={() => setCoursePanelOpen(value => !value)} aria-label={coursePanelOpen ? "도구 패널 접기" : "도구 패널 열기"} aria-expanded={coursePanelOpen}><span>{coursePanelOpen ? "접기" : "펼치기"}</span></button>
         </nav>}
+        <WorkspaceExpandButton expanded={workspace.expanded} onChange={workspace.setExpanded} buttonRef={workspace.toggleRef}/>
       </div>
       {stage === "preview" ? <>
       <SampleNotice onClick={loadSample}/>
