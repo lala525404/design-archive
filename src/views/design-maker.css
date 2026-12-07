@@ -325,3 +325,17 @@
 .maker-gradient-stop-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .maker-gradient-remove { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid #e3e0dc; border-radius: 6px; background: white; color: #a33; cursor: pointer; }
 .maker-gradient-stop .maker-effect-range { margin: 8px 0 0; }
+
+/* Shape properties follow the order of the user's editing task. */
+.maker-appearance, .maker-property-section { margin-top:16px; padding-top:14px; border-top:1px solid #ececec; }
+.maker-appearance > strong, .maker-property-section > strong { display:block; color:#333; font-size:12px; }
+.maker-appearance .maker-effect-group { margin-top:10px; padding:12px 0 0; }
+.maker-corners > summary, .maker-size-match > summary { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 0; color:#333; font-size:12px; font-weight:700; cursor:pointer; list-style:none; }
+.maker-corners > summary::-webkit-details-marker, .maker-size-match > summary::-webkit-details-marker { display:none; }
+.maker-corners > summary svg, .maker-size-match > summary svg { transition:transform .15s ease; }
+.maker-corners[open] > summary svg, .maker-size-match[open] > summary svg { transform:rotate(180deg); }
+.maker-corners > summary:focus-visible, .maker-size-match > summary:focus-visible { outline:2px solid #246bfd; outline-offset:2px; }
+.maker-corners-head { margin-top:4px; color:#666; }
+.maker-size-reference { display:block; }
+.maker-delete-area { margin-top:18px; padding-top:14px; border-top:1px solid #ececec; }
+.maker-delete-area .maker-delete { width:100%; justify-content:center; }
