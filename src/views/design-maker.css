@@ -304,3 +304,18 @@
 
 .maker-chart-opacity { margin: 10px 0; }
 .maker-chart-opacity summary { font-size: 12px; color: #246bfd; cursor: pointer; }
+
+/* Keep editing controls in one compact row; narrow screens can scroll the row. */
+.maker-quickbar { flex-wrap: nowrap; min-width: 0; max-width: 100%; gap: 4px; padding: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.maker-quickbar:focus-visible { outline: 2px solid #246bfd; outline-offset: 2px; }
+.maker-quickbar > strong { flex: 0 1 74px; min-width: 0; }
+.maker-quickbar > label, .maker-quickbar > .maker-color-picker, .maker-quickbar > button, .maker-quickbar > span { flex: 0 0 auto; white-space: nowrap; }
+.maker-quickbar > label { gap: 3px; }
+.maker-quickbar select, .maker-quickbar input[type=number], .maker-quickbar .maker-spacing input { box-sizing: border-box; padding: 5px 4px; }
+.maker-quickbar select[aria-label="글꼴"] { width: 106px; }
+.maker-quickbar select[aria-label="글자 굵기"] { width: 116px; max-width: 116px; }
+.maker-quickbar select[aria-label="텍스트 정렬"] { width: 92px; }
+.maker-quickbar input[aria-label="글자 크기"] { width: 48px; }
+.maker-quickbar .maker-spacing input { width: 48px; }
+.maker-quickbar .maker-spacing > span, .maker-quickbar .maker-color-picker { gap: 3px; }
+.maker-quickbar .maker-color-trigger { padding: 3px; }
