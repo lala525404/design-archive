@@ -78,6 +78,7 @@ assert.equal(sampleBanner.status,"draft", "Other sample work remains independent
 const collaborationMarkup = renderToStaticMarkup(<CollaborationDemoView onBack={() => {}}/>);
 assert.ok(collaborationMarkup.includes("체험용 샘플") && collaborationMarkup.includes("실제 전달·공유·저장은 되지 않아요"));
 assert.ok(collaborationMarkup.includes("기획자 시점") && collaborationMarkup.includes("디자이너 시점") && collaborationMarkup.includes("디자인 요청 보내기"));
+assert.ok(collaborationMarkup.includes("작업 화면 크게 열기"), "The collaboration board exposes the focused workspace");
 const recentPalette = Array.from({length: 14}, (_, index) => `#${index.toString(16).padStart(6, "0")}`).reduce(rememberColor, [] as string[]);
 assert.equal(recentPalette.length, RECENT_COLOR_LIMIT);
 assert.equal(recentPalette[0], "#00000D");

@@ -1,8 +1,8 @@
-import React, { useState } from "react";
-import { Check, ChevronLeft, ClipboardList, History, Info, MessageCircle, RotateCcw, Send, Users } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Check, ChevronLeft, ClipboardList, History, Info, MessageCircle, RotateCcw, Send, Users, Maximize2 } from "lucide-react";
 import { applyDemoAction, createDemoProjects, demoPageLabels, demoRoleLabels, demoStatusLabels, DemoAction, DemoPage, DemoProject, DemoRole, updateDemoTitle } from "../lib/collaborationDemo";
 
-type Props = { onBack: () => void };
+type Props = { onBack: () => void; visible?: boolean };
 const pages: DemoPage[] = ["cover", "contents", "body"];
 const steps = ["기획 중", "디자인 요청", "디자인 작업", "기획 확인", "최종 확정"];
 const stepIndex = (status: DemoProject["status"]) => ({draft:0,requested:1,working:2,revision:2,review:3,approved:4})[status];
@@ -19,7 +19,7 @@ function DemoArtwork({ project, page, styled, revised, coverTitle }: {project: D
   </div>;
 }
 
-export function CollaborationDemoView({ onBack }: Props) {
+export function CollaborationDemoView({ onBack, visible = true }: Props) {
   const [projects, setProjects] = useState(createDemoProjects);
   const [activeId, setActiveId] = useState("course");
   const [role, setRole] = useState<DemoRole>("planner");
@@ -27,6 +27,21 @@ export function CollaborationDemoView({ onBack }: Props) {
   const [viewingVersion, setViewingVersion] = useState<string | null>(null);
   const [comment, setComment] = useState("");
   const [message, setMessage] = useState("");
+  const [focused, setFocused] = useState(false);
+  const closeWorkspaceRef = useRef<HTMLButtonElement>(null);
+  const openWorkspaceRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (!visible) setFocused(false); }, [visible]);
+  useEffect(() => {
+    if (!focused || !visible) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeWorkspaceRef.current?.focus();
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [focused, visible]);
+  const leaveWorkspace = () => {
+    setFocused(false);
+    requestAnimationFrame(() => openWorkspaceRef.current?.focus());
+  };
   const project = projects.find(item => item.id === activeId)!;
   const latest = project.versions[project.versions.length - 1];
   const viewed = project.versions.find(version => version.id === viewingVersion);
@@ -51,14 +66,16 @@ export function CollaborationDemoView({ onBack }: Props) {
   const changeProject = (id: string) => { setActiveId(id); setPage("cover"); setViewingVersion(null); setComment(""); setMessage(""); };
   const reset = () => { setProjects(createDemoProjects()); setActiveId("course"); setRole("planner"); setPage("cover"); setViewingVersion(null); setComment(""); setMessage("샘플을 처음 상태로 되돌렸어요."); };
   const owner = project.status === "draft" || project.status === "review" ? "기획자" : project.status === "approved" ? "확정 완료" : "디자이너";
-  return <main className="collab-page">
+  return <main className={`collab-page${focused ? " is-workspace" : ""}`} aria-label={focused ? "확대된 공동 작업 체험 화면" : undefined}>
+    {focused ? <header className="collab-workspace-bar"><button ref={closeWorkspaceRef} type="button" className="collab-workspace-back" onClick={leaveWorkspace}><ChevronLeft size={17}/>작업 보드로 돌아가기</button><div className="collab-workspace-name"><strong>{project.title}</strong><span>체험용 샘플 · 실제 저장·공유 안 됨</span></div><div className="collab-workspace-role" role="group" aria-label="샘플 역할 선택">{(["planner","designer"] as const).map(item => <button key={item} type="button" aria-pressed={role === item} onClick={() => {setRole(item);setMessage("");}}>{demoRoleLabels[item]} 시점</button>)}</div></header> : <>
     <button type="button" className="collab-back" onClick={onBack}><ChevronLeft size={16}/>제작 도구로 돌아가기</button>
     <div className="collab-title"><div><span className="collab-eyebrow"><Users size={16}/> 공동 작업 예시</span><h1>기획자와 디자이너가 함께 만드는 작업</h1><p>초안을 전달하고, 디자인을 확인한 뒤 최종 확정하는 과정을 살펴보세요.</p></div><button type="button" className="collab-reset" onClick={reset}><RotateCcw size={15}/> 샘플 다시 시작</button></div>
     <div className="collab-notice"><Info size={18}/><span><strong>체험용 샘플이에요.</strong> 내용과 요청은 이 화면에서만 바뀌며 실제 전달·공유·저장은 되지 않아요. 새로고침하면 초기화됩니다.</span></div>
     <div className="collab-rolebar"><div><strong>누구의 화면을 볼까요?</strong><span>샘플 시점을 바꿔가며 전달 과정을 체험해 보세요.</span></div><div role="group" aria-label="샘플 역할 선택">{(["planner","designer"] as const).map(item => <button key={item} type="button" aria-pressed={role === item} onClick={() => {setRole(item);setMessage("");}}>{demoRoleLabels[item]} 시점</button>)}</div></div>
+    </>}
     <div className="collab-layout">
       <aside className="collab-projects" aria-label="공동 작업 목록"><div className="collab-panel-title"><div><span>WORKSPACE</span><h2>공동 작업</h2></div><span className="collab-count">샘플 2</span></div><p>진행 상황을 한곳에서 확인해요.</p><div className="collab-project-list">{projects.map(item => <button type="button" key={item.id} className={item.id === activeId ? "active" : ""} aria-pressed={item.id === activeId} onClick={() => changeProject(item.id)}><span className={`collab-mini ${item.id}`} aria-hidden="true"><i/><i/><i/></span><span className="collab-project-text"><small>{item.type}</small><strong>{item.title}</strong><em>{demoStatusLabels[item.status]}</em></span></button>)}</div><div className="collab-project-note"><ClipboardList size={17}/><span>작업과 상태는 모두<br/>미리 준비한 예시예요.</span></div></aside>
-      <section className="collab-work" aria-label="샘플 작업 미리보기"><div className="collab-work-title"><div><span>{project.type} · {project.size}</span><h2>{project.title}</h2><p>{project.summary}</p></div><span className={`collab-status status-${project.status}`}>{demoStatusLabels[project.status]}</span></div>
+      <section className="collab-work" aria-label="샘플 작업 미리보기"><div className="collab-work-title"><div><span>{project.type} · {project.size}</span><h2>{project.title}</h2><p>{project.summary}</p></div><div className="collab-work-actions"><span className={`collab-status status-${project.status}`}>{demoStatusLabels[project.status]}</span>{!focused && <button ref={openWorkspaceRef} type="button" className="collab-open-workspace" onClick={() => setFocused(true)}><Maximize2 size={15}/> 작업 화면 크게 열기</button>}</div></div>
         <ol className="collab-stepper" aria-label="작업 진행 단계">{steps.map((step,index) => <li key={step} className={index === stepIndex(project.status) ? "current" : index < stepIndex(project.status) ? "done" : ""} aria-current={index === stepIndex(project.status) ? "step" : undefined}><span>{index < stepIndex(project.status) ? <Check size={13}/> : index+1}</span><small>{step}</small></li>)}</ol>
         <div className="collab-preview-head"><div><strong>작업 미리보기</strong><span>{viewLabel}</span></div><span className="collab-preview-tag">{styled ? "디자인 적용 예시" : "텍스트 초안"}</span></div>
         <div className="collab-preview-area"><DemoArtwork project={project} page={page} styled={styled} revised={revised} coverTitle={coverTitle}/></div>
