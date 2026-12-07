@@ -43,3 +43,26 @@
   .workspace-expanded.course-studio .course-design-stage .course-preview-empty,
   .workspace-expanded.course-studio .review-canvas > .course-preview { width: 100%; }
 }
+
+/* Keep the preview between its toolbar and footer even when the artboard grows. */
+.workspace-expanded.course-studio .course-workspace.course-editor-shell {
+  height: auto;
+  min-height: max(360px, calc(100dvh - 235px));
+}
+.workspace-expanded.course-studio .course-design-stage > :not(.course-preview-panel) {
+  flex-shrink: 0;
+}
+.workspace-expanded.course-studio .course-editor-shell .course-design-stage .course-preview-panel {
+  flex: 1 0 auto;
+  min-height: 0;
+  padding-block: 8px;
+}
+.workspace-expanded.course-studio .course-design-stage .course-preview-empty {
+  width: 100%;
+  aspect-ratio: auto;
+  min-height: clamp(180px, calc(100dvh - 350px), 640px);
+}
+@media (max-width: 800px) {
+  .workspace-expanded.course-studio .course-workspace.course-editor-shell { min-height: 0; }
+  .workspace-expanded.course-studio .course-design-stage .course-preview-empty { min-height: 220px; }
+}
