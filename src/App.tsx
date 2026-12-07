@@ -103,7 +103,6 @@ export default function App() {
   const [openDesignRequest, setOpenDesignRequest] = useState(0);
   const [openCourseRequest, setOpenCourseRequest] = useState(0);
   const [openToolDesignRequest, setOpenToolDesignRequest] = useState(0);
-  const [openCollaborationRequest, setOpenCollaborationRequest] = useState(0);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [sampleJob, setSampleJob] = useState<SampleJob>({ status: "idle", startedAt: 0, progress: 0 });
   const [sampleCourseVisible, setSampleCourseVisible] = useState(false);
@@ -435,7 +434,6 @@ export default function App() {
           openDesignRequest={openDesignRequest}
           openCourseRequest={openCourseRequest}
           openToolDesignRequest={openToolDesignRequest}
-          openCollaborationRequest={openCollaborationRequest}
         />
       </div>
 
@@ -464,7 +462,7 @@ export default function App() {
         onRoleChange={handleRoleChange}
         onNavigate={(newView) => (newView === "upload" ? openUpload() : setView(newView))}
         myUploadsCount={myUploadsCount}
-        onOpenTool={(tool) => { if (tool === "course") setOpenCourseRequest(value => value + 1); else if (tool === "design") setOpenToolDesignRequest(value => value + 1); else setOpenCollaborationRequest(value => value + 1); if (view !== "prompt") setView("prompt"); }}
+        onOpenTool={(tool) => { if (tool === "course") setOpenCourseRequest(value => value + 1); else setOpenToolDesignRequest(value => value + 1); if (view !== "prompt") setView("prompt"); }}
       />
 
       {/* Secondary Bottom Navigation Bar */}

@@ -1,3 +1,4 @@
+import { DesignHandoff } from "../components/DesignHandoff";
 import { useExpandedWorkspace, WorkspaceExpandButton } from "../components/WorkspaceExpand";
 import { ColorPicker } from "../components/ColorPicker";
 import { rememberColor, parseRecentColors, RECENT_COLOR_STORAGE_KEY } from "../lib/recentColors";
@@ -424,6 +425,23 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   };
   const numeric = (label: string, value: number, field: keyof DesignObject, min: number, max: number) =>
     <label className="maker-number">{label}<input type="number" value={Math.round(value)} min={min} max={max} onChange={event => { const n = event.target.valueAsNumber; if (Number.isFinite(n)) { const v = clampNumber(n, min, max); if (selected?.kind === "image" && field === "width") change({ width: v, height: v * selected.height / selected.width }); else if (selected?.kind === "image" && field === "height") change({ height: v, width: v * selected.width / selected.height }); else change({ [field]: v }); } }}/></label>;
+  const takeHandoffSnapshot = () => ({ objects, width, height, background, backgroundOpacity, backgroundImage, referenceId, positive, negative });
+  const restoreHandoffSnapshot = (snapshot: ReturnType<typeof takeHandoffSnapshot>) => {
+    recordHistory();
+    setObjects(snapshot.objects);
+    setWidth(snapshot.width);
+    setHeight(snapshot.height);
+    setDraftWidth(String(snapshot.width));
+    setDraftHeight(String(snapshot.height));
+    setBackground(snapshot.background);
+    setBackgroundOpacity(snapshot.backgroundOpacity);
+    setBackgroundImage(snapshot.backgroundImage);
+    setReferenceId(snapshot.referenceId);
+    setPositive(snapshot.positive);
+    setNegative(snapshot.negative);
+    setSelectedId(null);
+    setObjectMenu(null);
+  };
   return <main className={`page-shell design-maker${workspace.expanded ? " workspace-expanded" : ""}`}>
     <div className="maker-title-row">
       <span className="workspace-expanded-label">2차 디자인 작업 화면</span>
@@ -433,6 +451,10 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
       </nav>}
       <WorkspaceExpandButton expanded={workspace.expanded} onChange={workspace.setExpanded} buttonRef={workspace.toggleRef}/>
     </div>
+    <DesignHandoff takeSnapshot={takeHandoffSnapshot} restoreSnapshot={restoreHandoffSnapshot}
+      enterEditor={() => { setToolPanel("add"); setStage("edit"); }}
+      initialNotes={[positive, negative && `제외할 점: ${negative}`].filter(Boolean).join("\n")}
+      disabled={busy || isLoadingImage || backgroundImageBusy}>
     {stage === "brief" ? <>
       <SampleNotice onClick={sampleMode ? exitSample : loadSample} active={sampleMode}/>
       <div className={`maker-brief-grid maker-brief-shell ${width / height >= 2 ? "is-wide" : ""} ${briefPanelOpen ? "" : "brief-collapsed"}`}>
@@ -575,6 +597,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     {cropTarget?.imageData && <div className="maker-crop-overlay"><div className="maker-crop-dialog" role="dialog" aria-modal="true" aria-labelledby="maker-crop-title"><h2 id="maker-crop-title">이미지 자르기</h2><p>남길 영역을 이미지 위에서 드래그해 선택해 주세요.</p><div className="maker-crop-image" onPointerDown={event => { const bounds = event.currentTarget.getBoundingClientRect(); const x = clampNumber((event.clientX - bounds.left) / bounds.width, 0, 1), y = clampNumber((event.clientY - bounds.top) / bounds.height, 0, 1); cropStart.current = { x, y }; setCropBox({ x, y, w: 0, h: 0 }); event.currentTarget.setPointerCapture(event.pointerId); }} onPointerMove={event => { if (!cropStart.current) return; const bounds = event.currentTarget.getBoundingClientRect(); const x = clampNumber((event.clientX - bounds.left) / bounds.width, 0, 1), y = clampNumber((event.clientY - bounds.top) / bounds.height, 0, 1); setCropBox({ x: Math.min(x, cropStart.current.x), y: Math.min(y, cropStart.current.y), w: Math.abs(x - cropStart.current.x), h: Math.abs(y - cropStart.current.y) }); }} onPointerUp={() => { cropStart.current = null; }} onPointerCancel={() => { cropStart.current = null; }}><img src={cropTarget.imageData} alt="자르기 영역을 선택할 이미지" draggable={false}/><div className="maker-crop-selection" style={{ left: `${cropBox.x * 100}%`, top: `${cropBox.y * 100}%`, width: `${cropBox.w * 100}%`, height: `${cropBox.h * 100}%` }}/></div><p className="maker-note">현재 이미지를 기준으로 자릅니다. 적용 후 원본을 복원할 수 있어요.</p>{cropError && <p role="alert">{cropError}</p>}<div className="maker-actions"><button type="button" className="maker-outline" onClick={() => setCropId(null)}>취소</button><button type="button" className="btn btn-primary" onClick={applyCrop}>자르기 적용</button></div></div></div>}
     <p className="maker-bottom-note">나중에 이어서 편집하려면 저장 메뉴에서 작업 파일을 내려받으세요.</p>
     </>}
+    </DesignHandoff>
   </main>;
 }
 

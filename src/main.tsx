@@ -12,7 +12,7 @@ import "./index.css";
 import "./views/course-studio.css";
 import "./views/design-maker.css";
 import "./components/workspace-expand.css";
-import "./views/collaboration-demo.css";
+import "./components/design-handoff.css";
 
 createRoot(document.getElementById("root")!).render(<App />);
 

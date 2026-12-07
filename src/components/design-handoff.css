@@ -1,0 +1,27 @@
+.handoff-toolbar,.handoff-tools,.handoff-heading {display:flex;align-items:center;gap:8px}
+.handoff-toolbar {justify-content:space-between;margin-block:8px 14px;flex-wrap:wrap}
+.handoff-tools {flex-wrap:wrap}
+.handoff-toolbar .btn,.handoff-panel .btn {min-height:36px;padding:7px 12px;font-size:13px;white-space:normal}
+.handoff-status {border-radius:6px;background:#eef4ff;color:#234a9c;font-size:12px;font-weight:700;padding:6px 10px}
+.handoff-layout {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.handoff-layout-open {grid-template-columns:minmax(0,1fr) minmax(230px,280px)}
+.handoff-editor {min-width:0}
+.handoff-panel {padding:16px;border:1px solid #dfe5ef;border-radius:12px;background:#fff;color:#252c38}
+.handoff-panel[hidden] {display:none}
+.handoff-heading {justify-content:space-between}
+.handoff-heading h2 {font-size:16px;margin:0}
+.handoff-heading button {display:grid;place-items:center;padding:6px;background:none;border:0;color:inherit;cursor:pointer}
+.handoff-note,.handoff-summary {font-size:12px;line-height:1.55;color:#556174;margin:0}
+.handoff-note {margin:8px 0 14px}
+.handoff-panel form,.handoff-details,.handoff-panel label {display:grid;gap:10px;min-width:0}
+.handoff-panel label,.handoff-versions {font-size:13px;font-weight:600}
+.handoff-panel :is(select,textarea) {width:100%;min-width:0;padding:8px;border:1px solid #d8deea;border-radius:7px;font:inherit;background:#fff;color:inherit}
+.handoff-details p {white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0;font-size:13px}
+.handoff-versions ol {padding-inline-start:20px;margin:6px 0}
+.handoff-example {border-top:1px solid #e4e8ee;margin-top:14px;padding-top:12px;font-size:12px;color:#324c81}
+.handoff-example summary {cursor:pointer;font-weight:700}
+.handoff-example img {display:block;width:100%;height:auto;margin-block:9px;border:1px solid #e4e8ee;border-radius:6px}
+@media(max-width:1100px) {
+  .handoff-layout-open {grid-template-columns:minmax(0,1fr)}
+  .handoff-panel {grid-row:1}
+}

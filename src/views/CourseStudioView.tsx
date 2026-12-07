@@ -1,3 +1,4 @@
+import { DesignHandoff } from "../components/DesignHandoff";
 import { useExpandedWorkspace, WorkspaceExpandButton } from "../components/WorkspaceExpand";
 import { FONT_OPTIONS, FontFamily, fontStack, embeddedFontCss, fontWeights, nearestFontWeight, WEIGHT_LABELS } from "../lib/fonts";
 import { COURSE_FILE_TYPES, importCourseText } from "../lib/courseImport";
@@ -243,6 +244,17 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
     win.focus();
     win.print();
   };
+  const takeHandoffSnapshot = () => ({ slides, currentId, courseFont, courseFontWeight, referenceIds, paletteReferenceId, instructions, exclusions });
+  const restoreHandoffSnapshot = (snapshot: ReturnType<typeof takeHandoffSnapshot>) => {
+    setSlides(snapshot.slides);
+    setCurrentId(snapshot.currentId);
+    setCourseFont(snapshot.courseFont);
+    setCourseFontWeight(snapshot.courseFontWeight);
+    setReferenceIds(snapshot.referenceIds);
+    setPaletteReferenceId(snapshot.paletteReferenceId);
+    setInstructions(snapshot.instructions);
+    setExclusions(snapshot.exclusions);
+  };
   return (
     <main className={`page-shell course-studio${workspace.expanded ? " workspace-expanded" : ""}`}>
       <div className="course-title-row">
@@ -273,6 +285,10 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
         </nav>}
         <WorkspaceExpandButton expanded={workspace.expanded} onChange={workspace.setExpanded} buttonRef={workspace.toggleRef}/>
       </div>
+      <DesignHandoff takeSnapshot={takeHandoffSnapshot} restoreSnapshot={restoreHandoffSnapshot}
+        enterEditor={() => { setManualStarted(true); setStage("review"); }}
+        initialNotes={[instructions, exclusions && `제외할 점: ${exclusions}`].filter(Boolean).join("\n")}
+        disabled={sourceBusy || stage === "progress"}>
       {stage === "preview" ? <>
       <SampleNotice onClick={loadSample}/>
       <div className={`course-workspace course-editor-shell ${coursePanelOpen ? "" : "course-panel-collapsed"}`}>
@@ -377,6 +393,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
           <section className="review-work" aria-label="페이지 내용 편집"><div className="review-topline"><div><strong>{slides.findIndex(s => s.id === current.id) + 1}페이지</strong><span>제목·내용이나 표의 셀을 눌러 수정하세요</span></div><div className="editor-heading-actions">{fontPicker}<EditorGuide guideId="course-review" steps={COURSE_REVIEW_GUIDE} active={visible && stage === "review"}/><button type="button" className="course-remove" onClick={removeSlide} disabled={slides.length === 1}><Trash2 size={15}/> 페이지 삭제</button></div></div>{current.variant === "table" && <div className="course-table-settings" aria-label="표 배경 설정">{([ ["머리글", "tableHeaderColor", "tableHeaderOpacity", "#EEF4FF", 1], ["본문", "tableBodyColor", "tableBodyOpacity", "#FFFFFF", 1] ] as const).map(([name, colorKey, opacityKey, defaultColor, defaultOpacity]) => <div className="course-table-fill" key={name}><label>{name} 배경<input type="color" aria-label={`표 ${name} 배경색`} value={current[colorKey] || defaultColor} onChange={event => update({[colorKey]:event.target.value, [opacityKey]: current[opacityKey] ?? 1})}/></label><label>{name} 투명도 <strong>{Math.round((1 - (current[opacityKey] ?? defaultOpacity)) * 100)}%</strong><input type="range" aria-label={`표 ${name} 배경 투명도`} min="0" max="100" value={Math.round((1 - (current[opacityKey] ?? defaultOpacity)) * 100)} onChange={event => update({[opacityKey]:1 - Number(event.target.value) / 100})}/></label></div>)}</div>}<div className="review-canvas">{slidePreview(true)}</div><div className="review-actions"><p>수정한 내용은 새로고침하면 사라집니다.</p><button type="button" className="btn btn-primary" onClick={print}><Printer size={16}/> 인쇄 · PDF 저장</button></div><p role="status" className="course-error">{printError}</p></section>
         </div>
       </>}
+      </DesignHandoff>
     </main>
   );
 }
