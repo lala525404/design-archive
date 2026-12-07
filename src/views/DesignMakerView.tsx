@@ -78,7 +78,8 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   useEffect(() => { try { window.localStorage.setItem(RECENT_COLOR_STORAGE_KEY, JSON.stringify(recentColors)); } catch { /* Browser storage may be disabled; keep this session usable. */ } }, [recentColors]);
   const [objects, setObjects] = useState<DesignObject[]>(INITIAL.map(item => ({ ...item })));
   const [selectedId, setSelectedId] = useState<string | null>("text-1");
-  const [darkTextGuides, setDarkTextGuides] = useState<Set<string>>(() => new Set());
+  const [textGuideColors, setTextGuideColors] = useState<Map<string, "#fff" | "#191919">>(() => new Map());
+  const previousTextGuideColors = useRef<Map<string, "#fff" | "#191919">>(new Map());
   const [dismissedTextGuides, setDismissedTextGuides] = useState<Set<string>>(() => new Set());
   const dismissTextGuide = (id: string) => setDismissedTextGuides(current => current.has(id) ? current : new Set([...current, id]));
   const [referenceId, setReferenceId] = useState("");
@@ -151,8 +152,8 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     let cancelled = false;
     const timer = window.setTimeout(() => {
       const textObjects = objects.map((object, index) => ({ object, index })).filter(({ object }) => object.kind === "text");
-      if (!textObjects.length) { setDarkTextGuides(new Set()); return; }
-      void Promise.all(textObjects.map(({ object, index }) => new Promise<string | null>(resolve => {
+      if (!textObjects.length) { previousTextGuideColors.current = new Map(); setTextGuideColors(new Map()); return; }
+      void Promise.all(textObjects.map(({ object, index }) => new Promise<[string, "#fff" | "#191919"] | null>(resolve => {
         const canvas = document.createElement("canvas");
         const scale = Math.min(1, 256 / Math.max(width, height));
         canvas.width = Math.max(1, Math.round(width * scale)); canvas.height = Math.max(1, Math.round(height * scale));
@@ -175,12 +176,20 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
               const pixel = context.getImageData(Math.min(canvas.width - 1, Math.floor(x / width * canvas.width)), Math.min(canvas.height - 1, Math.floor(y / height * canvas.height)), 1, 1).data;
               sampled++; if (.2126 * pixel[0] + .7152 * pixel[1] + .0722 * pixel[2] < 115) dark++;
             }
-            resolve(sampled > 0 && dark >= Math.min(2, sampled) ? object.id : null);
+            resolve(sampled > 0 ? [object.id, dark >= Math.min(2, sampled) ? "#fff" : "#191919"] : null);
           } catch { resolve(null); } finally { URL.revokeObjectURL(url); }
         };
         image.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
         image.src = url;
-      }))).then(ids => { if (!cancelled) setDarkTextGuides(new Set(ids.filter((id): id is string => id !== null))); });
+      }))).then(entries => {
+        if (cancelled) return;
+        const colors = new Map(entries.filter((entry): entry is [string, "#fff" | "#191919"] => entry !== null));
+        const previous = previousTextGuideColors.current;
+        const changed = new Set([...colors].filter(([id, color]) => previous.has(id) && previous.get(id) !== color).map(([id]) => id));
+        previousTextGuideColors.current = colors;
+        if (changed.size) setDismissedTextGuides(current => new Set([...current].filter(id => !changed.has(id))));
+        setTextGuideColors(colors);
+      });
     }, 200);
     return () => { cancelled = true; window.clearTimeout(timer); };
   }, [objects, width, height, background, backgroundOpacity, backgroundImage]);
@@ -505,7 +514,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
             {object.kind === "text" && <><rect x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} fill="transparent"/><text textAnchor={textAlignment(object).anchor} dominantBaseline="middle" fontFamily={fontStack(object.fontFamily)} fontSize={object.fontSize} fontWeight={object.fontWeight} letterSpacing={object.letterSpacing ?? 0} fill={object.color}>{(object.text || "").split("\n").map((line, index, lines) => <tspan key={index} x={textAlignment(object).x} y={textLineOffset(object, index, lines.length)}>{line}</tspan>)}</text></>}
 
           </g>)}
-          {objects.filter(object => object.kind === "text" && object.id !== selectedId && darkTextGuides.has(object.id) && !dismissedTextGuides.has(object.id)).map(object => <rect key={`text-guide-${object.id}`} x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} transform={`translate(${object.x} ${object.y}) rotate(${object.rotation})`} fill="none" stroke="#fff" strokeWidth={Math.max(2, width / 600)} strokeDasharray="7 5" pointerEvents="none" aria-hidden="true"/>)}
+          {objects.filter(object => object.kind === "text" && object.id !== selectedId && textGuideColors.has(object.id) && !dismissedTextGuides.has(object.id)).map(object => <rect key={`text-guide-${object.id}`} x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} transform={`translate(${object.x} ${object.y}) rotate(${object.rotation})`} fill="none" stroke={textGuideColors.get(object.id)} strokeWidth={Math.max(2, width / 600)} strokeDasharray="7 5" pointerEvents="none" aria-hidden="true"/>)}
           {selected && ((object: DesignObject) => <g transform={`translate(${object.x} ${object.y}) rotate(${object.rotation}) scale(${object.flipped ? -1 : 1} 1)`}>
             {selectedId === object.id && <rect x={-object.width / 2} y={-object.height / 2} width={object.width} height={object.height} fill="none" stroke="#246BFD" strokeWidth={Math.max(2, width / 500)} strokeDasharray="8 5" pointerEvents="none"/>}
             {selectedId === object.id && !object.locked && <g aria-label="회전 손잡이" style={{ cursor: "grab" }} onPointerDown={event => { event.stopPropagation(); event.preventDefault(); const svg = svgRef.current; if (!svg) return; const bounds = svg.getBoundingClientRect(); const px = (event.clientX - bounds.left) * width / bounds.width, py = (event.clientY - bounds.top) * height / bounds.height; rotateDrag.current = { id: object.id, cx: object.x, cy: object.y, angle: Math.atan2(py - object.y, px - object.x) * 180 / Math.PI, rotation: object.rotation }; svg.setPointerCapture(event.pointerId); }}><line x1={0} y1={-object.height / 2} x2={0} y2={-object.height / 2 - Math.max(22, width / 35)} stroke="#246BFD" strokeWidth={Math.max(2, width / 500)}/><circle cx={0} cy={rotationHandleSide(object, width, height, Math.max(22, width / 35), Math.max(8, width / 100)) * (object.height / 2 + Math.max(22, width / 35))} r={Math.max(8, width / 100)} fill="white" stroke="#246BFD" strokeWidth={Math.max(2, width / 500)}/><text x={0} y={rotationHandleSide(object, width, height, Math.max(22, width / 35), Math.max(8, width / 100)) * (object.height / 2 + Math.max(22, width / 35))} textAnchor="middle" dominantBaseline="central" fill="#246BFD" fontSize={Math.max(10, width / 85)} pointerEvents="none">↻</text></g>}
