@@ -10,7 +10,7 @@ interface Props {
     v: "landing" | "search" | "browse" | "journal" | "guide" | "upload" | "prompt" | "license" | "naming",
   ) => void;
   myUploadsCount: number;
-  onOpenTool?: (tool: "course" | "design") => void;
+  onOpenTool?: (tool: "course" | "design" | "collaboration") => void;
 }
 export function NavigationDrawer({
   isOpen,
@@ -70,7 +70,7 @@ export function NavigationDrawer({
               <ArrowUpRight size={20} />
             </button>
           ))}
-          <div className="drawer-tool-group"><strong>제작 도구</strong><button type="button" onClick={() => { onOpenTool?.("course"); onClose(); }}>교안 만들기 <ArrowUpRight size={18}/></button><button type="button" onClick={() => { onOpenTool?.("design"); onClose(); }}>2차 디자인 만들기 <ArrowUpRight size={18}/></button></div>
+          <div className="drawer-tool-group"><strong>제작 도구</strong><button type="button" onClick={() => { onOpenTool?.("course"); onClose(); }}>교안 만들기 <ArrowUpRight size={18}/></button><button type="button" onClick={() => { onOpenTool?.("design"); onClose(); }}>2차 디자인 만들기 <ArrowUpRight size={18}/></button><button type="button" onClick={() => { onOpenTool?.("collaboration"); onClose(); }}>공동 작업 체험 <ArrowUpRight size={18}/></button></div>
         </nav>
         <div className="drawer-bottom">
           <span>내가 등록한 작업 {myUploadsCount}개</span>
@@ -104,4 +104,5 @@ export function NavigationDrawer({
     </dialog>
   );
 }
+
 

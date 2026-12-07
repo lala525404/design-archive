@@ -11,6 +11,7 @@ import "@fontsource/nanum-myeongjo/800.css";
 import "./index.css";
 import "./views/course-studio.css";
 import "./views/design-maker.css";
+import "./views/collaboration-demo.css";
 
 createRoot(document.getElementById("root")!).render(<App />);
 

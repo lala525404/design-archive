@@ -18,6 +18,7 @@ import { DesignAsset } from "../types";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { CourseStudioView, SampleJob } from "./CourseStudioView";
 import { DesignMakerView } from "./DesignMakerView";
+import { CollaborationDemoView } from "./CollaborationDemoView";
 
 interface PromptStudioViewProps {
   initialAsset?: DesignAsset;
@@ -33,6 +34,7 @@ interface PromptStudioViewProps {
   openDesignRequest?: number;
   openCourseRequest?: number;
   openToolDesignRequest?: number;
+  openCollaborationRequest?: number;
 }
 
 const ImagePromptView: React.FC<PromptStudioViewProps> = ({
@@ -436,18 +438,21 @@ const ImagePromptView: React.FC<PromptStudioViewProps> = ({
 };
 
 export const PromptStudioView: React.FC<PromptStudioViewProps> = (props) => {
-  const [mode, setMode] = useState<"course" | "prompt">("course");
+  const [mode, setMode] = useState<"course" | "prompt" | "collaboration">("course");
   useEffect(() => { if (props.openJobRequest) setMode("course"); }, [props.openJobRequest]);
   useEffect(() => { if (props.openDesignRequest) setMode("prompt"); }, [props.openDesignRequest]);
   useEffect(() => { if (props.openCourseRequest) setMode("course"); }, [props.openCourseRequest]);
   useEffect(() => { if (props.openToolDesignRequest) setMode("prompt"); }, [props.openToolDesignRequest]);
+  useEffect(() => { if (props.openCollaborationRequest) setMode("collaboration"); }, [props.openCollaborationRequest]);
   return <>
     <div className="creation-tabs" role="tablist" aria-label="제작 도구">
       <button type="button" role="tab" aria-selected={mode === "course"} onClick={() => setMode("course")}>교안 만들기</button>
       <button type="button" role="tab" aria-selected={mode === "prompt"} onClick={() => setMode("prompt")}>2차 디자인 만들기</button>
+      <button type="button" role="tab" aria-selected={mode === "collaboration"} onClick={() => setMode("collaboration")}>공동 작업 체험</button>
     </div>
     <div hidden={mode !== "course"}><CourseStudioView onBack={props.onBack} allAssets={props.allAssets} sampleJob={props.sampleJob} onStartSample={props.onStartSample} onResetSample={props.onResetSample} visible={props.visible !== false && mode === "course"} onCourseVisibilityChange={props.onCourseVisibilityChange} openJobRequest={props.openJobRequest} /></div>
     <div hidden={mode !== "prompt"}><DesignMakerView allAssets={props.allAssets} onBack={props.onBack} requestedReferenceId={props.initialAsset?.id} openDesignRequest={props.openDesignRequest} visible={props.visible !== false && mode === "prompt"}/><details className="maker-legacy"><summary>기존 프롬프트 도구 열기</summary>{mode === "prompt" && <ImagePromptView {...props} />}</details></div>
+    <div hidden={mode !== "collaboration"}><CollaborationDemoView onBack={() => setMode("course")}/></div>
   </>;
 };
 
