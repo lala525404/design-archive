@@ -4,7 +4,7 @@ export type DesignObject = {
   kind: "text" | "rect" | "circle" | "image" | "flower" | "star" | "triangle" | "hexagon" | "heart" | "chart";
   x: number; y: number; width: number; height: number;
   rotation: number; flipped: boolean; color: string;
-  textAlign?: "none" | "left" | "center" | "right"; gradient?: { enabled: boolean; endColor: string; angle: number };
+  textAlign?: "none" | "left" | "center" | "right"; gradient?: { enabled: boolean; endColor: string; angle: number; midStops?: {color: string; offset: number}[] };
   opacity?: number; chartBackground?: string; chartBackgroundOpacity?: number;
   imageEffects?: { softEdge?: number; shadow?: boolean; reflection?: boolean; glow?: boolean; glowColor?: string };
   text?: string; fontSize?: number; fontWeight?: number; letterSpacing?: number; lineHeight?: number; imageData?: string;
@@ -94,13 +94,30 @@ export function textAlignment(object: Pick<DesignObject, "width" | "textAlign">)
   if (object.textAlign === "right") return {anchor:"end", x:object.width / 2};
   return {anchor:"middle", x:0};
 }
+export const GRADIENT_MAX_COLORS = 8;
+type GradientStop = { color: string; offset: number };
+export function gradientStops(object: DesignObject): GradientStop[] {
+  if (!object.gradient) return [];
+  const start = /^#[0-9a-f]{6}$/i.test(object.color) ? object.color : "#000000";
+  const end = /^#[0-9a-f]{6}$/i.test(object.gradient.endColor) ? object.gradient.endColor : "#FFFFFF";
+  const middle = (object.gradient.midStops || []).slice(0, GRADIENT_MAX_COLORS - 2)
+    .filter(stop => /^#[0-9a-f]{6}$/i.test(stop.color) && Number.isFinite(stop.offset) && stop.offset >= 0 && stop.offset <= 100);
+  return [{color:start, offset:0}, ...middle, {color:end, offset:100}].sort((a,b) => a.offset - b.offset);
+}
+export function nextGradientStop(object: DesignObject): GradientStop {
+  const stops = gradientStops(object);
+  let left = stops[0], right = stops[stops.length - 1];
+  for (let i=0; i<stops.length-1; i++) if (stops[i+1].offset-stops[i].offset > right.offset-left.offset || i === 0) { left=stops[i]; right=stops[i+1]; }
+  const offset = Math.round((left.offset + right.offset) / 2);
+  const blend = [1,3,5].map(i => Math.round((parseInt(left.color.slice(i,i+2),16) + parseInt(right.color.slice(i,i+2),16)) / 2).toString(16).padStart(2,"0")).join("");
+  return {color:`#${blend.toUpperCase()}`, offset};
+}
 export function gradientDefinition(object: DesignObject, id: string): string {
   if (!object.gradient?.enabled || object.kind === "text" || object.kind === "image" || object.kind === "chart") return "";
-  const start = /^#[0-9a-f]{6}$/i.test(object.color) ? object.color : "#000000";
-  const end = /^#[0-9a-f]{6}$/i.test(object.gradient.endColor) ? object.gradient.endColor : "#ffffff";
   const radians = object.gradient.angle * Math.PI / 180;
   const dx = Math.cos(radians) * 50, dy = Math.sin(radians) * 50;
-  return `<linearGradient id="${id}" x1="${50-dx}%" y1="${50-dy}%" x2="${50+dx}%" y2="${50+dy}%"><stop offset="0%" stop-color="${start}"/><stop offset="100%" stop-color="${end}"/></linearGradient>`;
+  const stops = gradientStops(object).map(stop => `<stop offset="${stop.offset}%" stop-color="${stop.color}"/>`).join("");
+  return `<linearGradient id="${id}" x1="${50-dx}%" y1="${50-dy}%" x2="${50+dx}%" y2="${50+dy}%">${stops}</linearGradient>`;
 }
 
 /** Shared by the live canvas and exported SVG so image effects match. */

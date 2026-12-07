@@ -23,7 +23,7 @@ export function readDesignProject(text: string): DesignProject {
       o.width <= 0 || o.height <= 0 || typeof o.flipped !== "boolean") invalid();
     ids.add(o.id);
     if (o.textAlign !== undefined && !["none", "left", "center", "right"].includes(o.textAlign)) invalid();
-    if (o.gradient !== undefined && (!o.gradient || typeof o.gradient !== "object" || typeof o.gradient.enabled !== "boolean" || !hex(o.gradient.endColor) || !number(o.gradient.angle) || Math.abs(o.gradient.angle) > 360)) invalid();
+    if (o.gradient !== undefined && (!o.gradient || typeof o.gradient !== "object" || typeof o.gradient.enabled !== "boolean" || !hex(o.gradient.endColor) || !number(o.gradient.angle) || Math.abs(o.gradient.angle) > 360 || (o.gradient.midStops !== undefined && (!Array.isArray(o.gradient.midStops) || o.gradient.midStops.length > 6 || o.gradient.midStops.some((stop: any) => !stop || !hex(stop.color) || !number(stop.offset) || stop.offset < 0 || stop.offset > 100))))) invalid();
     if (o.opacity !== undefined && !unit(o.opacity)) invalid();
     if (o.chartBackgroundOpacity !== undefined && !unit(o.chartBackgroundOpacity)) invalid();
     if (o.chartBackground !== undefined && !hex(o.chartBackground)) invalid();

@@ -18,7 +18,7 @@ import { UploadView } from "../src/views/UploadView";
 import { PromptStudioView } from "../src/views/PromptStudioView";
 import { DesignMakerView, makeDesignSample, makeDesignSampleOriginal } from "../src/views/DesignMakerView";
 import { EditorGuide } from "../src/components/EditorGuide";
-import { renderDesignSvg, resizeDesign, snapPosition, shapePath, rectanglePath, defaultShapeSize, renderChartContent, scaleObjectFromCenter, rotationHandleSide, gradientDefinition, renderImageContent, textAlignment } from "../src/lib/designEditor";
+import { renderDesignSvg, resizeDesign, snapPosition, shapePath, rectanglePath, defaultShapeSize, renderChartContent, scaleObjectFromCenter, rotationHandleSide, gradientDefinition, renderImageContent, textAlignment, gradientStops, nextGradientStop, GRADIENT_MAX_COLORS } from "../src/lib/designEditor";
 import { CourseSlidePreview, courseSlideClassName, makeSampleSlides, makeTemplateSlide, sampleProgressAt, showSampleJobIndicator, slideTemplates, toggleReference, tableCellBackground } from "../src/views/CourseStudioView";
 import { LicenseManagementView } from "../src/views/LicenseManagementView";
 import { NamingRuleView } from "../src/views/NamingRuleView";
@@ -71,6 +71,14 @@ assert.match(gradientSvg, /<g opacity="0"><rect/);
 assert.match(gradientSvg, /opacity="0.4"/);
 assert.match(gradientSvg, /linearGradient id="export-gradient-0"/);
 assert.match(gradientSvg, /stop-color="#0000FF"/);
+assert.equal(GRADIENT_MAX_COLORS, 8);
+assert.deepEqual(nextGradientStop(gradientShape), {color:"#800080",offset:50});
+const multiGradient = {...gradientShape, gradient:{...gradientShape.gradient,midStops:[{color:"#00FF00",offset:70},{color:"#FFFF00",offset:25}]}};
+assert.deepEqual(gradientStops(multiGradient).map(stop => stop.offset), [0,25,70,100]);
+const multiSvg = renderDesignSvg(100,100,"#ffffff",[multiGradient]);
+assert.match(multiSvg, /<stop offset="25%" stop-color="#FFFF00"\/><stop offset="70%" stop-color="#00FF00"/);
+assert.equal(nextGradientStop(multiGradient).offset,48);
+
 assert.deepEqual(textAlignment({...spacingText, textAlign:"left"}), {anchor:"start", x:-80});
 assert.deepEqual(textAlignment({...spacingText, textAlign:"right"}), {anchor:"end", x:80});
 assert.deepEqual(textAlignment({...spacingText, textAlign:"none"}), {anchor:"middle", x:0});
@@ -97,10 +105,12 @@ assert.equal(tableCellBackground(tableSlide,true), "rgba(255, 0, 0, 0.5)");
 assert.equal(tableCellBackground(tableSlide,false), "rgba(255, 255, 255, 0)");
 const spacingProject = {format:"design-archive", version:1, width:1200, height:675, background:"#ffffff", objects:[spacingText]};
 assert.deepEqual(readDesignProject(JSON.stringify(spacingProject)).objects[0], spacingText);
-const enhancedProject = {...spacingProject, backgroundOpacity:0, backgroundImage:tinyPng, objects:[gradientShape, fxImage, chartWithAlpha]};
+const enhancedProject = {...spacingProject, backgroundOpacity:0, backgroundImage:tinyPng, objects:[multiGradient, fxImage, chartWithAlpha]};
 assert.deepEqual(readDesignProject(JSON.stringify(enhancedProject)).objects, enhancedProject.objects);
 assert.equal(readDesignProject(JSON.stringify(enhancedProject)).backgroundImage,tinyPng);
 assert.throws(() => readDesignProject(JSON.stringify({...enhancedProject, backgroundOpacity:2})));
+assert.throws(() => readDesignProject(JSON.stringify({...enhancedProject, objects:[{...multiGradient,gradient:{...multiGradient.gradient,midStops:[{color:"#FFFFFF",offset:101}]}}]})));
+
 assert.throws(() => readDesignProject(JSON.stringify({...enhancedProject, backgroundImage:"https://bad.example/a.png"})));
 
 const spacingSvg = renderDesignSvg(1200, 675, "#ffffff", [spacingText]);
