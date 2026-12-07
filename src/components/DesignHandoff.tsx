@@ -1,4 +1,4 @@
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Check, ClipboardList, Send, X } from "lucide-react";
 
 type Phase = "draft" | "requested" | "working" | "review" | "revision" | "approved";
@@ -9,7 +9,7 @@ const phases: Record<Phase, string> = {
 };
 
 export function DesignHandoff<T>({ children, takeSnapshot, restoreSnapshot, enterEditor, initialNotes, disabled = false }: {
-  children: React.ReactNode;
+  children: React.ReactNode | ((requestButton: React.ReactElement) => React.ReactNode);
   takeSnapshot: () => T;
   restoreSnapshot: (snapshot: T) => void;
   enterEditor: () => void;
@@ -23,6 +23,8 @@ export function DesignHandoff<T>({ children, takeSnapshot, restoreSnapshot, ente
   const [feedback, setFeedback] = useState("");
   const [versions, setVersions] = useState<Revision<T>[]>([]);
   const panelId = useId();
+  const panelHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (panel) panelHeading.current?.focus(); }, [panel]);
   const saveVersion = (label: string) => setVersions(current => [...current, { label, snapshot: takeSnapshot() }]);
   const toggle = () => {
     if (!panel && phase === "draft" && !notes) setNotes(initialNotes);
@@ -43,18 +45,19 @@ export function DesignHandoff<T>({ children, takeSnapshot, restoreSnapshot, ente
     } else saveVersion("최종본");
     setPhase("approved");
   };
+  const requestButton = <button className="btn btn-primary" type="button" disabled={disabled} onClick={toggle} aria-expanded={panel} aria-controls={panelId}>{phase === "draft" ? <Send size={15}/> : <ClipboardList size={15}/>} {phase === "draft" ? "디자인 요청" : "요청 내역"}</button>;
   return <>
     <div className="handoff-toolbar">
       <span className="handoff-status" role="status">{phases[phase]}</span>
       <span className="handoff-tools">
         {phase === "draft" && <button className="btn" type="button" disabled={disabled} onClick={approve}><Check size={15}/> 직접 확정</button>}
-        <button className="btn btn-primary" type="button" disabled={disabled} onClick={toggle} aria-expanded={panel} aria-controls={panelId}>{phase === "draft" ? <Send size={15}/> : <ClipboardList size={15}/>} {phase === "draft" ? "디자인 요청" : "요청 내역"}</button>
+        {requestButton}
       </span>
     </div>
     <div className={`handoff-layout${panel ? " handoff-layout-open" : ""}`}>
-      <div className="handoff-editor">{children}</div>
+      <div className="handoff-editor">{typeof children === "function" ? children(requestButton) : children}</div>
       <aside id={panelId} className="handoff-panel" aria-label={phase === "draft" ? "디자인 요청" : "디자인 요청 내역"} hidden={!panel}>
-        <div className="handoff-heading"><h2>{phase === "draft" ? "디자인 요청" : "디자인 요청 내역"}</h2><button type="button" aria-label="요청 패널 닫기" onClick={() => setPanel(false)}><X size={18}/></button></div>
+        <div className="handoff-heading"><h2 ref={panelHeading} tabIndex={-1}>{phase === "draft" ? "디자인 요청" : "디자인 요청 내역"}</h2><button type="button" aria-label="요청 패널 닫기" onClick={() => setPanel(false)}><X size={18}/></button></div>
         <p className="handoff-note">이 브라우저에서 체험하는 흐름입니다. 다른 계정에는 전달되지 않아요.</p>
         {phase === "draft" ? <form onSubmit={event => {
           event.preventDefault();

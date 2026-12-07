@@ -460,7 +460,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
       enterEditor={() => { setToolPanel("add"); setStage("edit"); }}
       initialNotes={[positive, negative && `제외할 점: ${negative}`].filter(Boolean).join("\n")}
       disabled={busy || isLoadingImage || backgroundImageBusy}>
-    {stage === "brief" ? <>
+    {requestButton => stage === "brief" ? <>
       <SampleNotice onClick={sampleMode ? exitSample : loadSample} active={sampleMode}/>
       <div className={`maker-brief-grid maker-brief-shell ${width / height >= 2 ? "is-wide" : ""} ${briefPanelOpen ? "" : "brief-collapsed"}`}>
         <aside id="maker-request-panel" className="maker-panel maker-brief-settings" hidden={!briefPanelOpen}>
@@ -480,6 +480,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
           <textarea id="maker-negative" className={`maker-input ${!sampleMode && guideStep === 3 ? "guide-focus" : ""}`} rows={3} value={negative} onChange={event => setNegative(event.target.value)} placeholder="예: 사진과 복잡한 장식은 빼 주세요."/>
           {!sampleMode && guideStep === 3 && <button type="button" className="maker-outline maker-full" onClick={() => setGuideStep(4)}>입력 완료 · 생략 가능</button>}
           <p className="maker-note">샘플은 미리 제작한 예시라 요청을 바꿔도 자동으로 다시 만들어지지 않아요.</p>
+          <div className="maker-brief-request-action">{requestButton}</div>
         </aside>
         <section className="maker-brief-preview" aria-label="디자인 전후 비교">
           <div className="maker-work-head"><div>{!briefPanelOpen && <button type="button" className="maker-request-toggle" aria-expanded="false" aria-controls="maker-request-panel" onClick={() => setBriefPanelOpen(true)}>요청 펼치기</button>}<strong>2. 디자인 확인하기</strong><span>{width} × {height} px</span></div><EditorGuide guideId="design-brief" steps={DESIGN_BRIEF_GUIDE} active={visible && stage === "brief"}/></div>

@@ -352,3 +352,6 @@
   width: 100%;
   height: 100%;
 }
+
+.maker-brief-request-action { margin-block-start: 14px; }
+.maker-brief-request-action .btn { width: 100%; justify-content: center; }
