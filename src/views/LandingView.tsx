@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { ChevronRight, FolderOpen, Menu, Plus, Search } from "lucide-react";
+import { ChevronRight, FolderOpen, FolderSearch, Menu, Plus, Search } from "lucide-react";
 import { DesignAsset } from "../types";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { serviceName } from "../lib/taxonomy";
@@ -14,6 +14,7 @@ interface Props {
   onNavigate?: (view: "upload" | "prompt" | "license" | "browse" | "guide") => void;
   onSelectProject?: (key: string) => void;
   canUpload?: boolean;
+  onOpenTeamWork?: () => void;
 }
 
 /**
@@ -28,6 +29,7 @@ export function LandingView({
   onNavigate,
   onSelectProject,
   canUpload = true,
+  onOpenTeamWork,
 }: Props) {
   const [query, setQuery] = useState("");
 
@@ -144,6 +146,10 @@ export function LandingView({
             <FolderOpen size={16} strokeWidth={2.2} />
             폴더로 보기
           </button>
+          {onOpenTeamWork && <button type="button" className="hero-pill" onClick={onOpenTeamWork}>
+            <FolderSearch size={16} strokeWidth={2.2} />
+            팀 로그인 · 작업 검색
+          </button>}
         </div>
 
         <button className="hero-first" onClick={() => onNavigate?.("guide")}>
@@ -155,3 +161,4 @@ export function LandingView({
     </main>
   );
 }
+

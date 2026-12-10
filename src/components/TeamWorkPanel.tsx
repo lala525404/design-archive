@@ -5,7 +5,7 @@ type Kind = "course" | "design";
 type Member = { id: string; name: string; role: "planner" | "designer" };
 type Work = { number: string; kind: Kind; owner: string; assignee: string | null; revision: number; notes: string; snapshot: unknown };
 type Session = { user: Member | null; designers: Member[] };
-export const TeamWorkNavigation = createContext<{ incoming: Work | null; open: (work: Work) => void } | null>(null);
+export const TeamWorkNavigation = createContext<{ incoming: Work | null; launchRequest?: number; open: (work: Work) => void } | null>(null);
 
 async function teamRequest<T>(data?: object, query = "") {
   const response = await fetch("/api/team-work" + query, {
@@ -63,6 +63,20 @@ export function TeamWorkPanel<T>({ kind, takeSnapshot, restoreSnapshot, enterEdi
     catch (error) { setMessage(error instanceof Error ? error.message : "다시 시도해 주세요."); }
     finally { setBusy(false); }
   };
+  const launchDialog = () => {
+    const panel = dialog.current;
+    if (!panel || panel.open) return;
+    panel.showModal();
+    if (!notes) setNotes(initialNotes);
+    void run(async () => { setSession(await teamRequest<Session>()); });
+  };
+  const lastLaunch = useRef(0);
+  const launchRequest = navigation?.launchRequest;
+  useEffect(() => {
+    if (kind !== "course" || !launchRequest || lastLaunch.current === launchRequest) return;
+    lastLaunch.current = launchRequest;
+    launchDialog();
+  }, [kind, launchRequest]);
   const save = (action: "save" | "assign") => run(async () => {
     if (disabled) return;
     const saved = await teamRequest<{ work: Work }>({
@@ -76,13 +90,9 @@ export function TeamWorkPanel<T>({ kind, takeSnapshot, restoreSnapshot, enterEdi
   const canAssign = !!work && work.owner === session?.user?.id && !work.assignee;
 
   return <>
-    <button type="button" className="btn" onClick={() => {
-      dialog.current?.showModal();
-      if (!notes) setNotes(initialNotes);
-      void run(async () => { setSession(await teamRequest<Session>()); });
-    }}><FolderSearch size={16}/> {work?.number ?? "팀 작업 저장·검색"}</button>
+    <button type="button" className="btn" onClick={launchDialog}><FolderSearch size={16}/> {work?.number ?? "팀 작업 저장·검색"}</button>
     <dialog ref={dialog} className="team-work-dialog" aria-labelledby={dialogTitle} onCancel={event => { if (busy) event.preventDefault(); }}>
-      <div className="handoff-heading"><h2 id={dialogTitle}>팀 작업 저장·검색</h2><button type="button" className="btn" disabled={busy} onClick={() => dialog.current?.close()}>닫기</button></div>
+      <div className="handoff-heading"><h2 id={dialogTitle}>{session?.user ? "팀 작업 저장·검색" : "팀 로그인 · 작업 검색"}</h2><button type="button" className="btn" disabled={busy} onClick={() => dialog.current?.close()}>닫기</button></div>
       {session && !session.user && <form onSubmit={event => {
         event.preventDefault();
         void run(async () => { setSession(await teamRequest<Session>({ action: "login", key })); setKey(""); });

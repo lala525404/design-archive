@@ -102,6 +102,7 @@ export default function App() {
   );
   const [openDesignRequest, setOpenDesignRequest] = useState(0);
   const [openCourseRequest, setOpenCourseRequest] = useState(0);
+  const [openTeamWorkRequest, setOpenTeamWorkRequest] = useState(0);
   const [openToolDesignRequest, setOpenToolDesignRequest] = useState(0);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [sampleJob, setSampleJob] = useState<SampleJob>({ status: "idle", startedAt: 0, progress: 0 });
@@ -192,6 +193,11 @@ export default function App() {
   }, [view, selectedAssetId, selectedProjectKey, folderPath.join("/"), postId]);
 
   const setView = (v: View) => navigate({ view: v });
+  const openTeamWork = () => {
+    setOpenTeamWorkRequest(value => value + 1);
+    if (view !== "prompt") setView("prompt");
+  };
+
   const openUpload = (preset: { folder?: string; reviseId?: string } = {}) =>
     navigate({ view: "upload", folder: preset.folder, revise: preset.reviseId });
 
@@ -309,6 +315,7 @@ export default function App() {
           onNavigateToLicense={() => setView("license")}
           onNavigate={(v) => (v === "upload" ? openUpload() : setView(v))}
           onSelectProject={handleSelectProject}
+          onOpenTeamWork={openTeamWork}
           canUpload={userRole !== "user"}
         />
       )}
@@ -433,6 +440,7 @@ export default function App() {
           openJobRequest={openJobRequest}
           openDesignRequest={openDesignRequest}
           openCourseRequest={openCourseRequest}
+          openTeamWorkRequest={openTeamWorkRequest}
           openToolDesignRequest={openToolDesignRequest}
         />
       </div>
@@ -462,6 +470,7 @@ export default function App() {
         onRoleChange={handleRoleChange}
         onNavigate={(newView) => (newView === "upload" ? openUpload() : setView(newView))}
         myUploadsCount={myUploadsCount}
+        onOpenTeamWork={openTeamWork}
         onOpenTool={(tool) => { if (tool === "course") setOpenCourseRequest(value => value + 1); else setOpenToolDesignRequest(value => value + 1); if (view !== "prompt") setView("prompt"); }}
       />
 

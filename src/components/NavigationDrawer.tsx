@@ -10,6 +10,7 @@ interface Props {
     v: "landing" | "search" | "browse" | "journal" | "guide" | "upload" | "prompt" | "license" | "naming",
   ) => void;
   myUploadsCount: number;
+  onOpenTeamWork?: () => void;
   onOpenTool?: (tool: "course" | "design") => void;
 }
 export function NavigationDrawer({
@@ -20,6 +21,7 @@ export function NavigationDrawer({
   onNavigate,
   myUploadsCount,
   onOpenTool,
+  onOpenTeamWork,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -70,7 +72,7 @@ export function NavigationDrawer({
               <ArrowUpRight size={20} />
             </button>
           ))}
-          <div className="drawer-tool-group"><strong>제작 도구</strong><button type="button" onClick={() => { onOpenTool?.("course"); onClose(); }}>교안 만들기 <ArrowUpRight size={18}/></button><button type="button" onClick={() => { onOpenTool?.("design"); onClose(); }}>2차 디자인 만들기 <ArrowUpRight size={18}/></button></div>
+          <div className="drawer-tool-group"><strong>제작 도구</strong><button type="button" onClick={() => { onOpenTool?.("course"); onClose(); }}>교안 만들기 <ArrowUpRight size={18}/></button><button type="button" onClick={() => { onOpenTool?.("design"); onClose(); }}>2차 디자인 만들기 <ArrowUpRight size={18}/></button>{onOpenTeamWork && <button type="button" onClick={() => { onClose(); onOpenTeamWork(); }}>팀 로그인 · 작업 검색 <ArrowUpRight size={18}/></button>}</div>
         </nav>
         <div className="drawer-bottom">
           <span>내가 등록한 작업 {myUploadsCount}개</span>
