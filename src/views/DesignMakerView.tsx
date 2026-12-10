@@ -368,6 +368,13 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     setMessage("편집 가능한 작업 파일을 다운로드했어요.");
   };
 
+  const advanceObjectIds = (imported: DesignObject[]) => {
+    nextId.current = Math.max(nextId.current, ...imported.map(object => {
+      const index = Number(/^added-(\d{1,12})$/.exec(object.id)?.[1] || 0);
+      return index + 1;
+    }));
+  };
+
   const openProject = async (file?: File) => {
     if (!file) return;
     setExportOpen(false);
@@ -376,12 +383,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
       const project = readDesignProject(await file.text());
       if (!window.confirm("이 작업 파일을 열까요? 편집 내역에서 이전 작업으로 돌아갈 수 있어요.")) return;
       recordHistory();
-      const importedIds = new Set(project.objects.map(object => object.id));
-      while (importedIds.has(`added-${nextId.current}`)) nextId.current++;
-      nextId.current = Math.max(nextId.current, ...project.objects.map(object => {
-        const index = Number(/^added-(\d{1,9})$/.exec(object.id)?.[1] || 0);
-        return index + 1;
-      }));
+      advanceObjectIds(project.objects);
       setObjects(project.objects);
       setWidth(project.width); setHeight(project.height);
       setDraftWidth(String(project.width)); setDraftHeight(String(project.height));
@@ -428,6 +430,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   const takeHandoffSnapshot = () => ({ objects, width, height, background, backgroundOpacity, backgroundImage, referenceId, positive, negative });
   const restoreHandoffSnapshot = (snapshot: ReturnType<typeof takeHandoffSnapshot>) => {
     recordHistory();
+    advanceObjectIds(snapshot.objects);
     setObjects(snapshot.objects);
     setWidth(snapshot.width);
     setHeight(snapshot.height);
@@ -456,7 +459,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
       </nav>}
       <WorkspaceExpandButton expanded={workspace.expanded} onChange={workspace.setExpanded} buttonRef={workspace.toggleRef}/>
     </div>
-    <DesignHandoff takeSnapshot={takeHandoffSnapshot} restoreSnapshot={restoreHandoffSnapshot}
+    <DesignHandoff kind="design" takeSnapshot={takeHandoffSnapshot} restoreSnapshot={restoreHandoffSnapshot}
       enterEditor={() => { setToolPanel("add"); setStage("edit"); }}
       initialNotes={[positive, negative && `제외할 점: ${negative}`].filter(Boolean).join("\n")}
       disabled={busy || isLoadingImage || backgroundImageBusy}>

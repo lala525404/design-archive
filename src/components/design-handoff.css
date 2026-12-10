@@ -25,3 +25,12 @@
   .handoff-layout-open {grid-template-columns:minmax(0,1fr)}
   .handoff-panel {grid-row:1}
 }
+
+.team-work-dialog { width: min(480px, calc(100vw - 32px)); max-height: 88dvh; overflow: auto; border: 1px solid #dfe5ef; border-radius: 14px; background: white; color: #252c38; padding: 20px; }
+.team-work-dialog::backdrop { background: #18223666; }
+.team-work-dialog[open], .team-work-dialog form, .team-work-dialog label { display: grid; gap: 12px; }
+.team-work-dialog label { font-size: 13px; font-weight: 600; }
+.team-work-dialog :is(input, select, textarea) { width: 100%; min-width: 0; padding: 8px; border: 1px solid #d8deea; border-radius: 7px; font: inherit; }
+.team-work-dialog p { margin: 0; font-size: 13px; }
+.team-work-dialog p:empty { display: none; }
+.team-work-notes { white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -285,7 +285,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
         </nav>}
         <WorkspaceExpandButton expanded={workspace.expanded} onChange={workspace.setExpanded} buttonRef={workspace.toggleRef}/>
       </div>
-      <DesignHandoff takeSnapshot={takeHandoffSnapshot} restoreSnapshot={restoreHandoffSnapshot}
+      <DesignHandoff kind="course" takeSnapshot={takeHandoffSnapshot} restoreSnapshot={restoreHandoffSnapshot}
         enterEditor={() => { setManualStarted(true); setStage("review"); }}
         initialNotes={[instructions, exclusions && `제외할 점: ${exclusions}`].filter(Boolean).join("\n")}
         disabled={sourceBusy || stage === "progress"}>

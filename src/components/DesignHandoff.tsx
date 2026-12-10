@@ -1,3 +1,4 @@
+import { TeamWorkPanel } from "./TeamWorkPanel";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, Check, ClipboardList, Send, X } from "lucide-react";
 
@@ -8,8 +9,9 @@ const phases: Record<Phase, string> = {
   review: "기획 검토", revision: "수정 요청", approved: "최종 확정",
 };
 
-export function DesignHandoff<T>({ children, takeSnapshot, restoreSnapshot, enterEditor, initialNotes, disabled = false }: {
+export function DesignHandoff<T>({ children, kind, takeSnapshot, restoreSnapshot, enterEditor, initialNotes, disabled = false }: {
   children: React.ReactNode | ((requestButton: React.ReactElement) => React.ReactNode);
+  kind: "course" | "design";
   takeSnapshot: () => T;
   restoreSnapshot: (snapshot: T) => void;
   enterEditor: () => void;
@@ -50,6 +52,7 @@ export function DesignHandoff<T>({ children, takeSnapshot, restoreSnapshot, ente
     <div className="handoff-toolbar">
       <span className="handoff-status" role="status">{phases[phase]}</span>
       <span className="handoff-tools">
+        <TeamWorkPanel kind={kind} takeSnapshot={takeSnapshot} restoreSnapshot={restoreSnapshot} enterEditor={enterEditor} initialNotes={initialNotes} disabled={disabled}/>
         {phase === "draft" && <button className="btn" type="button" disabled={disabled} onClick={approve}><Check size={15}/> 직접 확정</button>}
         {requestButton}
       </span>
