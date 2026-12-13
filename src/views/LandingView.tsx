@@ -1,3 +1,4 @@
+import { TeamAccountLabel } from "../components/TeamWorkPanel";
 import React, { useMemo, useState } from "react";
 import { ChevronRight, FolderOpen, FolderSearch, Menu, Plus, Search } from "lucide-react";
 import { DesignAsset } from "../types";
@@ -148,7 +149,7 @@ export function LandingView({
           </button>
           {onOpenTeamWork && <button type="button" className="hero-pill" onClick={onOpenTeamWork}>
             <FolderSearch size={16} strokeWidth={2.2} />
-            팀 로그인 · 작업 검색
+            <TeamAccountLabel signedOutLabel="개인 로그인 · 작업 검색"/>
           </button>}
         </div>
 

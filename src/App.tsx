@@ -1,3 +1,4 @@
+import { TeamAccountProvider } from "./components/TeamWorkPanel";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -279,6 +280,7 @@ export default function App() {
   const myUploadsCount = assets.filter((a) => a.designer === CURRENT_DESIGNER).length;
 
   return (
+    <TeamAccountProvider>
     <div
       className={`app-shell ${view === "landing" ? "is-landing" : ""} min-h-screen bg-white text-[#1d1d1f] font-sans antialiased`}
     >
@@ -486,6 +488,7 @@ export default function App() {
         <button type="button" className="sample-job-link" onClick={() => { setSampleNotice(false); if (view !== "prompt") setView("prompt"); setOpenJobRequest(value => value + 1); }}>{sampleJob.status === "running" ? `샘플 체험 중 · ${sampleJob.progress}/${SAMPLE_PAGE_COUNT}` : "샘플 교안 확인하기"}</button>
       </div>}
     </div>
+    </TeamAccountProvider>
   );
 }
 

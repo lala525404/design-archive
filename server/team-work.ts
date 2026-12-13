@@ -1,3 +1,4 @@
+import { configuredEmailDelivery, emailAccounts } from "./email-accounts";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readDesignProject } from "../src/lib/designProject";
 import { FONT_OPTIONS } from "../src/lib/fonts";
@@ -7,7 +8,8 @@ const SESSION_SECONDS = 8 * 60 * 60;
 const COOKIE = "da_team";
 const prefix = "design-archive:team:v1:";
 const numberPattern = /^(교안|디자인)-\d{4}-\d{4,12}$/;
-type Member = { id: string; name: string; role: "planner" | "designer"; hash: string };
+type User = { id: string; name: string; role: "planner" | "designer" | "developer" | "pending" };
+type Member = { id: string; name: string; role: Exclude<User["role"], "pending">; hash?: string; email?: string };
 type Work = {
   number: string; kind: "course" | "design"; owner: string; assignee: string | null;
   notes: string; revision: number; snapshot: Record<string, unknown>;
@@ -56,24 +58,33 @@ const compareAndSave = `
   return 1
 `;
 
-export function createTeamHandler(members: Member[], command: Command) {
+export function createTeamHandler(members: Member[], command: Command, deliver?: Parameters<typeof emailAccounts>[1]) {
+  const accounts = emailAccounts(command, deliver);
+  const resolveUser = async (sessionValue: unknown): Promise<User | null> => {
+    const emailUser = await accounts.sessionUser(sessionValue);
+    if (!emailUser) return members.find(member => member.id === sessionValue && member.hash) ?? null;
+    const approved = members.find(member => member.email === emailUser.email);
+    return { id: approved?.id ?? emailUser.email, name: emailUser.name, role: approved?.role ?? "pending" };
+  };
+
   return async (request: Request): Promise<Response> => {
     const reply = (status: number, body: object, cookie?: string) => Response.json(body, {
       status, headers: { "Cache-Control": "no-store", ...(cookie ? { "Set-Cookie": cookie } : {}) },
     });
     const cookie = (token: string, age: number) => `${COOKIE}=${token}; Path=/api/team-work; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`;
-    const publicMember = ({id, name, role}: Member) => ({id, name, role});
+    const publicMember = ({id, name, role}: User) => ({id, name, role});
     try {
       const url = new URL(request.url);
       const session = (request.headers.get("cookie") ?? "").match(/(?:^|;\s*)da_team=([\w-]{43})(?:;|$)/)?.[1];
       const sessionKey = session ? prefix + "session:" + digest(session) : undefined;
       const userId = sessionKey ? await command(["GET", sessionKey]) : null;
-      const user = members.find(member => member.id === userId);
+      const user = await resolveUser(userId);
       if (request.method === "GET" && !url.searchParams.has("number")) {
-        return reply(200, { user: user ? publicMember(user) : null, designers: user ? members.filter(member => member.role === "designer" && member.id !== user.id).map(publicMember) : [] });
+        return reply(200, { user: user ? publicMember(user) : null, designers: user && user.role !== "pending" ? members.filter(member => member.role === "designer" && member.id !== user.id).map(publicMember) : [] });
       }
       if (request.method === "GET") {
         if (!user) return reply(401, { error: "팀 로그인 후 검색해 주세요." });
+        if (user.role === "pending") return reply(403, { error: "팀 역할이 지정된 뒤 작업을 검색할 수 있어요." });
         const number = (url.searchParams.get("number") ?? "").trim();
         const raw = numberPattern.test(number) ? await command(["GET", prefix + "work:" + number]) : null;
         const work: Work | null = typeof raw === "string" ? JSON.parse(raw) : null;
@@ -88,22 +99,36 @@ export function createTeamHandler(members: Member[], command: Command) {
       let body: unknown;
       try { body = JSON.parse(data); } catch { return reply(400, { error: "요청 내용을 확인해 주세요." }); }
       if (!record(body)) return reply(400, { error: "요청 내용을 확인해 주세요." });
+      if (["register-code", "register", "reset-code", "reset"].includes(String(body.action))) {
+        const result = await accounts.change(body);
+        return reply(result.status, result.status === 200 ? { message: result.message } : { error: result.message });
+      }
       if (body.action === "login") {
-        const key = typeof body.key === "string" ? body.key.trim() : "";
-        if (!/^[\w-]{43}$/.test(key)) return reply(401, { error: "팀 로그인 키가 올바르지 않아요." });
-        const hash = Buffer.from(digest(key), "hex");
-        const member = members.find(candidate => timingSafeEqual(hash, Buffer.from(candidate.hash, "hex")));
-        if (!member) return reply(401, { error: "팀 로그인 키가 올바르지 않아요." });
+        let identity: string | null = null;
+        if (typeof body.email === "string") identity = await accounts.authenticate(body);
+        else {
+          const id = typeof body.id === "string" ? body.id.trim() : "";
+          const key = typeof body.key === "string" ? body.key.trim() : "";
+          if (/^[a-zA-Z0-9_-]{1,64}$/.test(id) && /^[\w-]{43}$/.test(key)) {
+            const hash = Buffer.from(digest(key), "hex");
+            identity = members.find(candidate => candidate.id === id && candidate.hash &&
+              timingSafeEqual(hash, Buffer.from(candidate.hash, "hex")))?.id ?? null;
+          }
+        }
+        const member = await resolveUser(identity);
+        if (!member) return reply(401, { error: "로그인 정보를 확인해 주세요. 여러 번 실패했다면 잠시 후 다시 시도해 주세요." });
         const token = randomBytes(32).toString("base64url");
-        await command(["SET", prefix + "session:" + digest(token), member.id, "EX", SESSION_SECONDS]);
+        await command(["SET", prefix + "session:" + digest(token), identity!, "EX", SESSION_SECONDS]);
         if (sessionKey) await command(["DEL", sessionKey]);
-        return reply(200, { user: publicMember(member), designers: members.filter(candidate => candidate.role === "designer" && candidate.id !== member.id).map(publicMember) }, cookie(token, SESSION_SECONDS));
+        return reply(200, { user: publicMember(member), designers: member.role === "pending" ? [] :
+          members.filter(candidate => candidate.role === "designer" && candidate.id !== member.id).map(publicMember) }, cookie(token, SESSION_SECONDS));
       }
       if (body.action === "logout") {
         if (sessionKey) await command(["DEL", sessionKey]);
         return reply(200, { user: null, designers: [] }, cookie("", 0));
       }
       if (!user) return reply(401, { error: "팀 로그인 후 다시 시도해 주세요." });
+      if (user.role === "pending") return reply(403, { error: "팀 역할이 지정된 뒤 작업을 저장할 수 있어요." });
       const { action, kind, snapshot, number, revision, assignee } = body;
       if ((action !== "save" && action !== "assign") || (kind !== "course" && kind !== "design") || !validSnapshot(kind, snapshot)) return reply(400, { error: "저장할 편집본을 확인해 주세요." });
       if (action === "assign" && (!members.some(member => member.id === assignee && member.role === "designer" && member.id !== user.id) || typeof body.notes !== "string" || !body.notes.trim() || body.notes.length > 3000)) return reply(400, { error: "담당 디자이너와 요청 내용을 확인해 주세요." });
@@ -140,14 +165,16 @@ export function createTeamHandler(members: Member[], command: Command) {
 
 export function configuredTeamHandler() {
   const { TEAM_REDIS_URL: url, TEAM_REDIS_TOKEN: token, TEAM_MEMBERS_JSON: encoded } = process.env;
-  if (!url || !token || !encoded || !url.startsWith("https://")) return;
+  if (!url || !token || !url.startsWith("https://")) return;
   let members: Member[];
-  try { members = JSON.parse(encoded); } catch { return; }
-  if (!Array.isArray(members) || !members.length || !members.every(member => member &&
+  try { members = JSON.parse(encoded ?? "[]"); } catch { return; }
+  if (!Array.isArray(members) || !members.every(member => member &&
     /^[a-zA-Z0-9_-]{1,64}$/.test(member.id) && typeof member.name === "string" &&
-    ["planner", "designer"].includes(member.role) && /^[\da-f]{64}$/.test(member.hash)) ||
+    ["planner", "designer", "developer"].includes(member.role) &&
+    (member.hash === undefined || /^[\da-f]{64}$/.test(member.hash)) &&
+    (member.email === undefined || (typeof member.email === "string" && /^[a-z0-9][a-z0-9._%+-]{0,63}@kggroup\.co\.kr$/.test(member.email)))) ||
     new Set(members.map(member => member.id)).size !== members.length ||
-    new Set(members.map(member => member.hash)).size !== members.length) return;
+    [members.flatMap(member => member.hash ?? []), members.flatMap(member => member.email ?? [])].some(values => new Set(values).size !== values.length)) return;
   return createTeamHandler(members, async args => {
     const response = await fetch(url, {
       method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -156,5 +183,5 @@ export function configuredTeamHandler() {
     const json = await response.json();
     if (!response.ok || json.error) throw new Error("Team storage unavailable");
     return json.result;
-  });
+  }, configuredEmailDelivery());
 }

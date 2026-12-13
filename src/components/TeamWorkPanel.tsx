@@ -2,9 +2,34 @@ import React, { createContext, useContext, useEffect, useId, useRef, useState } 
 import { FolderSearch, Save } from "lucide-react";
 
 type Kind = "course" | "design";
-type Member = { id: string; name: string; role: "planner" | "designer" };
+type Member = { id: string; name: string; role: "planner" | "designer" | "developer" | "pending" };
 type Work = { number: string; kind: Kind; owner: string; assignee: string | null; revision: number; notes: string; snapshot: unknown };
 type Session = { user: Member | null; designers: Member[] };
+const teamRoleLabel: Record<Member["role"], string> = {
+  planner: "기획자", designer: "디자이너", developer: "개발자", pending: "역할 지정 대기",
+};
+const TeamAccount = createContext<{
+  session: Session | null;
+  setSession: React.Dispatch<React.SetStateAction<Session | null>>;
+} | null>(null);
+
+export function TeamAccountProvider({ children }: { children: React.ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  useEffect(() => {
+    let active = true;
+    void teamRequest<Session>().then(value => {
+      if (active) setSession(current => current ?? value);
+    }).catch(() => { /* The login panel reports connection failures. */ });
+    return () => { active = false; };
+  }, []);
+  return <TeamAccount.Provider value={{ session, setSession }}>{children}</TeamAccount.Provider>;
+}
+
+export function TeamAccountLabel({ signedOutLabel }: { signedOutLabel: string }) {
+  const user = useContext(TeamAccount)?.session?.user;
+  return <>{user ? `${user.name} · ${teamRoleLabel[user.role]}` : signedOutLabel}</>;
+}
+
 export const TeamWorkNavigation = createContext<{ incoming: Work | null; launchRequest?: number; open: (work: Work) => void } | null>(null);
 
 async function teamRequest<T>(data?: object, query = "") {
@@ -22,17 +47,75 @@ async function teamRequest<T>(data?: object, query = "") {
   return body as T;
 }
 
+function AccountForm({ busy, available, run, onLogin, onMessage }: {
+  busy: boolean; available: boolean; run: (operation: () => Promise<void>) => Promise<void>;
+  onLogin: (session: Session) => void; onMessage: (message: string) => void;
+}) {
+  const [mode, setMode] = useState<"login" | "register" | "reset">("login");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [codeSent, setCodeSent] = useState(false);
+  const changeMode = (next: typeof mode) => {
+    setMode(next); setPassword(""); setCode(""); setCodeSent(false); if (available) onMessage("");
+  };
+  const emailOnly = mode !== "login" && !codeSent;
+  const submit = () => run(async () => {
+    if (mode === "login") {
+      onLogin(await teamRequest<Session>({ action: "login", email, password }));
+      return;
+    }
+    const result = await teamRequest<{ message: string }>({
+      action: emailOnly ? `${mode}-code` : mode, email, password, code, name,
+    });
+    if (emailOnly) setCodeSent(true);
+    else changeMode("login");
+    onMessage(result.message);
+  });
+  return <form onSubmit={event => { event.preventDefault(); if (available && !busy) void submit(); }}>
+    <fieldset className="team-account-fields" disabled={!available || busy}>
+    {mode !== "login" && <strong>{mode === "register" ? "회원가입" : "비밀번호 찾기"}</strong>}
+    <label>사내 이메일<input type="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
+      required maxLength={80} placeholder="name@kggroup.co.kr"
+      value={email} onChange={event => { setEmail(event.target.value); setCodeSent(false); setCode(""); }}/></label>
+    {mode !== "login" && <p>@kggroup.co.kr 주소로 받은 인증 코드가 필요해요.</p>}
+    {codeSent && <label>이메일 인증 코드<input required autoComplete="one-time-code" maxLength={43}
+      value={code} onChange={event => setCode(event.target.value.trim())}/></label>}
+    {mode === "register" && codeSent && <label>이름<input required autoComplete="name" maxLength={60}
+      value={name} onChange={event => setName(event.target.value)}/></label>}
+    {!emailOnly && <label>{mode === "reset" ? "새 비밀번호" : "비밀번호"}
+      <input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"}
+        minLength={mode === "login" ? undefined : 12} maxLength={128} required
+        value={password} onChange={event => setPassword(event.target.value)}/></label>}
+    <button type="submit" className="btn btn-primary" disabled={busy}>{emailOnly ? "인증 메일 보내기" :
+      mode === "login" ? "로그인" : mode === "register" ? "가입 완료" : "비밀번호 변경"}</button>
+    </fieldset>
+    <div className="handoff-tools">
+      {mode === "login" ? <>
+        <button type="button" className="btn" disabled={busy} onClick={() => changeMode("register")}>회원가입</button>
+        <button type="button" className="btn" disabled={busy} onClick={() => changeMode("reset")}>비밀번호 찾기</button>
+      </> : <>
+        <button type="button" className="btn" disabled={busy} onClick={() => changeMode("login")}>로그인으로 돌아가기</button>
+        {codeSent && <button type="button" className="btn" disabled={busy} onClick={() => setCodeSent(false)}>코드 다시 받기</button>}
+      </>}
+    </div>
+  </form>;
+}
+
 export function TeamWorkPanel<T>({ kind, takeSnapshot, restoreSnapshot, enterEditor, initialNotes, disabled }: {
   kind: Kind; takeSnapshot: () => T; restoreSnapshot: (snapshot: T) => void;
   enterEditor: () => void; initialNotes: string; disabled: boolean;
 }) {
   const navigation = useContext(TeamWorkNavigation);
   const dialog = useRef<HTMLDialogElement>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const account = useContext(TeamAccount);
+  const [localSession, setLocalSession] = useState<Session | null>(null);
+  const session = account ? account.session : localSession;
+  const setSession = account?.setSession ?? setLocalSession;
   const [work, setWork] = useState<Work | null>(null);
   const [found, setFound] = useState<Work | null>(null);
   const [query, setQuery] = useState("");
-  const [key, setKey] = useState("");
   const [assignee, setAssignee] = useState("");
   const [notes, setNotes] = useState("");
   const [message, setMessage] = useState("");
@@ -63,12 +146,16 @@ export function TeamWorkPanel<T>({ kind, takeSnapshot, restoreSnapshot, enterEdi
     catch (error) { setMessage(error instanceof Error ? error.message : "다시 시도해 주세요."); }
     finally { setBusy(false); }
   };
+  const refreshSession = () => run(async () => {
+    try { setSession(await teamRequest<Session>()); }
+    catch (error) { setSession(null); throw error; }
+  });
   const launchDialog = () => {
     const panel = dialog.current;
     if (!panel || panel.open) return;
     panel.showModal();
     if (!notes) setNotes(initialNotes);
-    void run(async () => { setSession(await teamRequest<Session>()); });
+    void refreshSession();
   };
   const lastLaunch = useRef(0);
   const launchRequest = navigation?.launchRequest;
@@ -86,33 +173,28 @@ export function TeamWorkPanel<T>({ kind, takeSnapshot, restoreSnapshot, enterEdi
     setWork(saved.work);
     setMessage(action === "assign" ? `${saved.work.number} 담당 지정을 저장했어요.` : `${saved.work.number} 편집본을 저장했어요.`);
   });
-  const canSave = !!session?.user && (!work || (work.assignee ?? work.owner) === session.user.id);
+  const canSave = !!session?.user && session.user.role !== "pending" && (!work || (work.assignee ?? work.owner) === session.user.id);
   const canAssign = !!work && work.owner === session?.user?.id && !work.assignee;
 
   return <>
     <button type="button" className="btn" onClick={launchDialog}><FolderSearch size={16}/> {work?.number ?? "팀 작업 저장·검색"}</button>
     <dialog ref={dialog} className="team-work-dialog" aria-labelledby={dialogTitle} onCancel={event => { if (busy) event.preventDefault(); }}>
-      <div className="handoff-heading"><h2 id={dialogTitle}>{session?.user ? "팀 작업 저장·검색" : "팀 로그인 · 작업 검색"}</h2><button type="button" className="btn" disabled={busy} onClick={() => dialog.current?.close()}>닫기</button></div>
-      {session && !session.user && <form onSubmit={event => {
-        event.preventDefault();
-        void run(async () => { setSession(await teamRequest<Session>({ action: "login", key })); setKey(""); });
-      }}>
-        <label>팀 로그인 키<input type="password" autoComplete="off" required value={key} onChange={event => setKey(event.target.value)}/></label>
-        <button type="submit" className="btn btn-primary" disabled={busy}>팀 로그인</button>
-      </form>}
+      <div className="handoff-heading"><h2 id={dialogTitle}>{session?.user ? "팀 작업 저장·검색" : "개인 로그인 · 작업 검색"}</h2><button type="button" className="btn" disabled={busy} onClick={() => dialog.current?.close()}>닫기</button></div>
+      {!session?.user && <AccountForm busy={busy} available={!!session} run={run} onLogin={setSession} onMessage={setMessage}/>}
+      {!session && !busy && <button className="btn" type="button" onClick={() => void refreshSession()}>서버 연결 다시 확인</button>}
       {session?.user && <>
-        <div className="handoff-heading"><strong>{session.user.name}</strong><button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
+        <div className="handoff-heading"><strong>{session.user.name} · {teamRoleLabel[session.user.role]}</strong><button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
           setSession(await teamRequest<Session>({ action: "logout" }));
-          setFound(null); setQuery(""); setAssignee(""); setKey("");
+          setFound(null); setQuery(""); setAssignee(""); setWork(null);
         })}>로그아웃</button></div>
-        <form onSubmit={event => {
+        {session.user.role === "pending" ? <p>이메일 인증이 완료됐어요. 팀 관리자가 역할을 지정하면 작업을 저장하고 검색할 수 있어요.</p> : <form onSubmit={event => {
           event.preventDefault();
           setFound(null);
           void run(async () => { setFound((await teamRequest<{work: Work}>(undefined, "?number=" + encodeURIComponent(query.trim()))).work); });
         }}>
           <label>작업번호<input required value={query} onChange={event => { setQuery(event.target.value); setFound(null); }} placeholder="교안-2026-0001" maxLength={24}/></label>
           <button className="btn" type="submit" disabled={busy || !query.trim()}>작업번호 검색</button>
-        </form>
+        </form>}
         {found && <button type="button" className="btn btn-primary" disabled={busy || disabled} onClick={() => {
           if (!window.confirm("저장하지 않은 편집 내용이 있다면 먼저 저장해 주세요. 검색한 작업을 열까요?")) return;
           if (navigation) { dialog.current?.close(); navigation.open(found); }

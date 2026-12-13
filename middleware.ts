@@ -72,14 +72,13 @@ export default async function middleware(request: Request) {
 
   if (url.pathname === "/__logout") {
     const back = safeNext(url.searchParams.get("next") ?? "/");
-    return new Response(null, {
-      status: 303,
-      headers: {
-        Location: `/__login?next=${encodeURIComponent(back)}`,
-        "Set-Cookie": cookieHeader("", 0),
-        "Cache-Control": "no-store",
-      },
+    const headers = new Headers({
+      Location: `/__login?next=${encodeURIComponent(back)}`,
+      "Cache-Control": "no-store",
     });
+    headers.append("Set-Cookie", cookieHeader("", 0));
+    headers.append("Set-Cookie", "da_team=; Path=/api/team-work; Max-Age=0; HttpOnly; Secure; SameSite=Strict");
+    return new Response(null, { status: 303, headers });
   }
 
   if (url.pathname === "/__login") return loginPage(false);
@@ -202,3 +201,4 @@ function loginPage(wrong: boolean) {
     headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
   });
 }
+

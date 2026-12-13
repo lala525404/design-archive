@@ -1,3 +1,4 @@
+import { TeamAccountLabel } from "./TeamWorkPanel";
 import React, { useEffect, useRef } from "react";
 import { X, ArrowUpRight } from "lucide-react";
 import { UserRole } from "../types";
@@ -54,6 +55,10 @@ export function NavigationDrawer({
             <X size={21} />
           </button>
         </div>
+        {onOpenTeamWork && <button type="button" className="drawer-account" onClick={() => { onClose(); onOpenTeamWork(); }}>
+          <div><small>개인 계정</small><strong><TeamAccountLabel signedOutLabel="로그인 · 회원가입"/></strong></div>
+          <ArrowUpRight size={18} aria-hidden="true"/>
+        </button>}
         <nav>
           {(
             [
@@ -72,7 +77,7 @@ export function NavigationDrawer({
               <ArrowUpRight size={20} />
             </button>
           ))}
-          <div className="drawer-tool-group"><strong>제작 도구</strong><button type="button" onClick={() => { onOpenTool?.("course"); onClose(); }}>교안 만들기 <ArrowUpRight size={18}/></button><button type="button" onClick={() => { onOpenTool?.("design"); onClose(); }}>2차 디자인 만들기 <ArrowUpRight size={18}/></button>{onOpenTeamWork && <button type="button" onClick={() => { onClose(); onOpenTeamWork(); }}>팀 로그인 · 작업 검색 <ArrowUpRight size={18}/></button>}</div>
+          <div className="drawer-tool-group"><strong>제작 도구</strong><button type="button" onClick={() => { onOpenTool?.("course"); onClose(); }}>교안 만들기 <ArrowUpRight size={18}/></button><button type="button" onClick={() => { onOpenTool?.("design"); onClose(); }}>2차 디자인 만들기 <ArrowUpRight size={18}/></button></div>
         </nav>
         <div className="drawer-bottom">
           <span>내가 등록한 작업 {myUploadsCount}개</span>
@@ -90,7 +95,7 @@ export function NavigationDrawer({
             잠그기
           </a>
           <details>
-            <summary>사용자 모드</summary>
+            <summary>체험용 사용자 모드</summary>
             <select
               aria-label="샘플 사용자 권한"
               value={currentRole}
