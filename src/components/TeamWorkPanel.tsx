@@ -43,7 +43,12 @@ async function teamRequest<T>(data?: object, query = "") {
     throw new Error("팀 작업 서버에 연결되지 않았어요. 사이트 잠금 상태를 확인해 주세요.");
   }
   const body = await response.json();
-  if (!response.ok) throw new Error(body.error ?? "요청을 처리하지 못했어요.");
+  if (!response.ok) {
+    const message = typeof body?.error === "string" ? body.error.trim() : "";
+    throw new Error(message || (response.status >= 500
+      ? "팀 작업 서버에 연결할 수 없어요. 잠시 후 다시 확인해 주세요."
+      : "요청을 처리하지 못했어요."));
+  }
   return body as T;
 }
 

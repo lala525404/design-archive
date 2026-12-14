@@ -1,6 +1,6 @@
 import { TeamAccountLabel } from "../components/TeamWorkPanel";
 import React, { useMemo, useState } from "react";
-import { ChevronRight, FolderOpen, FolderSearch, Menu, Plus, Search } from "lucide-react";
+import { ChevronRight, FolderOpen, Menu, Plus, Search } from "lucide-react";
 import { DesignAsset } from "../types";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { serviceName } from "../lib/taxonomy";
@@ -64,9 +64,14 @@ export function LandingView({
 
   return (
     <main className="landing2">
-      <button className="landing2-menu" onClick={onOpenMenu} aria-label="전체 메뉴 열기">
-        <Menu size={22} />
-      </button>
+      <div className="landing2-top-actions">
+        {onOpenTeamWork && <button type="button" className="landing2-login" onClick={onOpenTeamWork}>
+          <TeamAccountLabel signedOutLabel="로그인"/>
+        </button>}
+        <button type="button" className="landing2-menu" onClick={onOpenMenu} aria-label="전체 메뉴 열기">
+          <Menu size={22} />
+        </button>
+      </div>
 
       <section className="hero" aria-label="디자인 자산 검색">
         <div className="folder">
@@ -147,10 +152,6 @@ export function LandingView({
             <FolderOpen size={16} strokeWidth={2.2} />
             폴더로 보기
           </button>
-          {onOpenTeamWork && <button type="button" className="hero-pill" onClick={onOpenTeamWork}>
-            <FolderSearch size={16} strokeWidth={2.2} />
-            <TeamAccountLabel signedOutLabel="개인 로그인 · 작업 검색"/>
-          </button>}
         </div>
 
         <button className="hero-first" onClick={() => onNavigate?.("guide")}>
