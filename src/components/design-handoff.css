@@ -41,3 +41,7 @@
 .sample-verification-mail { padding: 12px; border: 1px solid #dfe5ef; border-radius: 8px; background: #f3f7ff; }
 .team-work-dialog .sample-verification-mail strong { display: block; margin-bottom: 5px; }
 .sample-verification-mail code { margin-inline-start: 6px; letter-spacing: .08em; font-weight: 700; }
+
+.team-account-actions { gap: 6px; }
+.team-account-actions .btn { min-height: 36px; padding: 7px 10px; font-size: 12px; }
+.team-account-actions .team-account-retry { flex: 1 0 auto; justify-content: center; }

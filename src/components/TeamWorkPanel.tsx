@@ -88,9 +88,9 @@ function SampleVerification({ onBack }: { onBack: () => void }) {
   </form>;
 }
 
-function AccountForm({ busy, available, run, onLogin, onMessage, onSample }: {
+function AccountForm({ busy, available, run, onLogin, onMessage, onSample, onRetry }: {
   busy: boolean; available: boolean; run: (operation: () => Promise<void>) => Promise<void>;
-  onLogin: (session: Session) => void; onMessage: (message: string) => void; onSample: () => void;
+  onLogin: (session: Session) => void; onMessage: (message: string) => void; onSample: () => void; onRetry: () => void;
 }) {
   const [mode, setMode] = useState<"login" | "register" | "reset">("login");
   const [email, setEmail] = useState("");
@@ -132,7 +132,7 @@ function AccountForm({ busy, available, run, onLogin, onMessage, onSample }: {
     <button type="submit" className="btn btn-primary" disabled={!available || busy}>{emailOnly ? "인증 메일 보내기" :
       mode === "login" ? "로그인" : mode === "register" ? "가입 완료" : "비밀번호 변경"}</button>
     </fieldset>
-    <div className="handoff-tools">
+    <div className="handoff-tools team-account-actions">
       {mode === "login" ? <>
         <button type="button" className="btn" disabled={busy} onClick={() => changeMode("register")}>회원가입</button>
         <button type="button" className="btn" disabled={busy} onClick={() => changeMode("reset")}>비밀번호 찾기</button>
@@ -141,6 +141,7 @@ function AccountForm({ busy, available, run, onLogin, onMessage, onSample }: {
         {codeSent && <button type="button" className="btn" disabled={busy} onClick={() => setCodeSent(false)}>코드 다시 받기</button>}
       </>}
       {(mode === "login" || emailOnly) && <button type="button" className="btn" disabled={busy} onClick={onSample}>샘플 인증 체험</button>}
+      {!available && <button type="button" className="btn team-account-retry" disabled={busy} onClick={onRetry}>서버 연결 다시 확인</button>}
     </div>
   </form>;
 }
@@ -230,8 +231,7 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
     <dialog ref={dialog} className="team-work-dialog" aria-labelledby={dialogTitle} onCancel={event => { if (busy) event.preventDefault(); }}>
       <div className="handoff-heading"><h2 id={dialogTitle}>{session?.user ? "팀 작업 저장·검색" : "개인 로그인 · 작업 검색"}</h2><button type="button" className="btn" disabled={busy} onClick={() => dialog.current?.close()}>닫기</button></div>
       {!session?.user && (showSample ? <SampleVerification onBack={() => setShowSample(false)}/> :
-        <AccountForm busy={busy} available={!!session} run={run} onLogin={setSession} onMessage={setMessage} onSample={() => setShowSample(true)}/>)}
-      {!showSample && !session && !busy && <button className="btn" type="button" onClick={() => void refreshSession()}>서버 연결 다시 확인</button>}
+        <AccountForm busy={busy} available={!!session} run={run} onLogin={setSession} onMessage={setMessage} onSample={() => setShowSample(true)} onRetry={() => void refreshSession()}/>)}
       {session?.user && <>
         <div className="handoff-heading"><strong>{session.user.name} · {teamRoleLabel[session.user.role]}</strong><button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
           setSession(await teamRequest<Session>({ action: "logout" }));
