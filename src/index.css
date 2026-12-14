@@ -7661,7 +7661,42 @@ button.version-line {
 
 .archive-settings { margin-top: 24px; }
 .archive-settings .archive-admin-links { margin-bottom: 8px; }
-.archive-settings .archive-admin-links button[aria-pressed="true"] { color: #164d96; border-color: #b7c9e7; background: #eef4ff; }
+.archive-settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.archive-settings-tabs button {
+  min-height: 44px;
+  padding: 8px 9px 10px;
+  border-bottom: 3px solid transparent;
+  color: #494c55;
+  font-size: 14px;
+  font-weight: 600;
+}
+.archive-settings-tabs button:hover { color: #164d96; }
+.archive-settings-tabs button[aria-selected="true"] { border-bottom-color: var(--blue); color: #164d96; }
+.archive-settings-tabs button:focus-visible, .archive-settings-panel:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.archive-settings-panel { margin-top: 8px; }
+.archive-catalog-panel { padding-top: 10px; }
+.archive-catalog-select { display: grid; gap: 4px; width: min(100%, 240px); font-size: 12px; font-weight: 600; }
+.archive-catalog-select select {
+  min-height: 38px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  font: inherit;
+}
+.archive-catalog-panel .archive-settings-note { margin-top: 8px; }
+@media (max-width: 560px) {
+  .archive-settings-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 4px; }
+  .archive-settings-tabs button { padding-inline: 3px; font-size: 12px; }
+}
 .archive-settings-note, .archive-settings-capacity p { font-size: 13px; color: #54545c; }
 .archive-settings-capacity p { margin: 8px 0; }
 .archive-settings-form { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
