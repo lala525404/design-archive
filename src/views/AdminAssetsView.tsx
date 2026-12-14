@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Search } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
@@ -50,6 +50,35 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
   const [order, setOrder] = useState("newest");
   const [widths, setWidths] = useState<number[] | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
+  useEffect(() => {
+    const table = tableRef.current;
+    const header = table?.tHead;
+    if (!table || !header) return;
+    let frame: number | null = null;
+    const positionHeader = () => {
+      frame = null;
+      const { top, height } = table.getBoundingClientRect();
+      // Keep the header aligned with the table during horizontal scrolling.
+      const offset = Math.max(0, Math.min(-top, height - header.offsetHeight));
+      header.style.setProperty("--sheet-header-offset", `${offset}px`);
+    };
+    const schedule = () => {
+      if (frame === null) frame = window.requestAnimationFrame(positionHeader);
+    };
+    const observer = new ResizeObserver(schedule);
+    observer.observe(table);
+    observer.observe(header);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule, { passive: true });
+    schedule();
+    return () => {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, []);
+
   const resize = useRef<{ index: number; x: number; widths: number[] } | null>(null);
   const getWidths = () => {
     if (widths) return widths;
@@ -160,9 +189,10 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
             onChange={event => changeSelection(rows.map(({ asset }) => asset.id), event.target.checked)}/></th>
           {sheetColumns.map(({ label, min }, position) => {
             const index = position + 1;
-            return <th key={label} scope="col" className="archive-sheet-resizable">
+            const resizable = position < sheetColumns.length - 1;
+            return <th key={label} scope="col" className={resizable ? "archive-sheet-resizable" : undefined}>
               <span>{label}</span>
-              <div role="separator" tabIndex={0} aria-orientation="vertical"
+              {resizable && <div role="separator" tabIndex={0} aria-orientation="vertical"
                 aria-label={`${label} 열 너비 조절`} aria-valuemin={min} aria-valuemax={maxColumnWidth} aria-valuenow={widths?.[index]}
                 className="archive-sheet-resize-handle" title="경계를 드래그해 열 너비 조절"
                 onPointerDown={event => {
@@ -183,7 +213,7 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
                   event.preventDefault();
                   const initial = getWidths();
                   if (initial) changeWidth(initial, index, event.key === "ArrowRight" ? 10 : -10);
-                }}/>
+                }}/>}
             </th>;
           })}
         </tr></thead>
