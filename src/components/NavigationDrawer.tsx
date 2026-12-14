@@ -1,4 +1,4 @@
-import { TeamAccountLabel } from "./TeamWorkPanel";
+import { TeamAccountActions } from "./TeamWorkPanel";
 import React, { useEffect, useRef } from "react";
 import { X, ArrowUpRight } from "lucide-react";
 import { UserRole } from "../types";
@@ -43,6 +43,7 @@ export function NavigationDrawer({
     <dialog
       ref={ref}
       className="nav-dialog"
+      aria-label="전체 메뉴"
       onCancel={onClose}
       onClick={(e) => {
         if (e.target === ref.current) onClose();
@@ -50,16 +51,14 @@ export function NavigationDrawer({
     >
       <div className="drawer">
         <div className="drawer-head">
-          <span>전체 메뉴</span>
+          {onOpenTeamWork
+            ? <TeamAccountActions onOpen={() => { onClose(); onOpenTeamWork(); }}/>
+            : <span>전체 메뉴</span>}
           <button className="icon-btn" onClick={onClose} aria-label="메뉴 닫기">
             <X size={21} />
           </button>
         </div>
         <nav>
-          {onOpenTeamWork && <button type="button" onClick={() => { onClose(); onOpenTeamWork(); }}>
-            <TeamAccountLabel signedOutLabel="로그인 · 회원가입"/>
-            <ArrowUpRight size={20} aria-hidden="true"/>
-          </button>}
           {(
             [
               ["landing", "처음으로"],
