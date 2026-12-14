@@ -7606,7 +7606,10 @@ button.version-line {
 .archive-sheet-search div { display: flex; align-items: center; gap: 7px; }
 .archive-sheet-search input { width: 100%; min-width: 0; font: inherit; }
 .archive-sheet-count { margin: 12px 0 6px; color: #54545c; font-size: 12px; }
-.archive-sheet-scroll { max-height: min(70dvh, 720px); overflow: auto; border: 1px solid var(--line); border-radius: 9px; }
+.archive-sheet-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
+@media (min-width: 1360px) {
+  .archive-sheet-scroll { overflow: visible; }
+}
 .archive-sheet { width: 100%; min-width: 1240px; border-collapse: separate; border-spacing: 0; font-size: 12px; }
 .archive-sheet th, .archive-sheet td { padding: 8px 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); vertical-align: middle; text-align: left; }
 .archive-sheet th { position: sticky; top: 0; z-index: 1; background: #f3f6fb; white-space: nowrap; }
@@ -7617,6 +7620,7 @@ button.version-line {
 .archive-sheet td small { display: block; margin-top: 3px; color: #54545c; }
 .archive-sheet-thumb { display: block; width: 68px; height: 48px; overflow: hidden; border-radius: 5px; background: #f5f5f7; }
 .archive-sheet-thumb .design-thumbnail { width: 100%; height: 100%; }
+.archive-sheet-department { display: inline-block; margin-inline-end: 6px; padding: 2px 5px; border-radius: 4px; background: #f1f3f7; color: #434957; font-size: 11px; }
 .archive-sheet-name { font-weight: 700; color: #164d96; text-align: left; }
 .archive-sheet-nowrap { white-space: nowrap; }
 .archive-sheet-ok, .archive-sheet-check { display: inline-block; padding: 3px 6px; border-radius: 5px; white-space: nowrap; }
