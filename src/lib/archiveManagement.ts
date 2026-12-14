@@ -1,3 +1,4 @@
+import type { CatalogEntry } from "./archiveCatalog";
 import type { AssetType, DesignAsset, UserRole } from "../types";
 
 export const registrationFields = {
@@ -8,6 +9,8 @@ export const registrationFields = {
   externalProof: "기타 리소스 출처·증빙",
 } as const;
 type RegistrationField = keyof typeof registrationFields;
+type RegistrationRequirements = Partial<Record<AssetType, RegistrationField[]>>;
+type DesignerRegistration = { requirements: RegistrationRequirements; filenamePattern?: string };
 
 export const permissions = {
   view: "열람",
@@ -29,7 +32,8 @@ export type DemoAccount = {
 
 export function createManagementSettings() {
   return {
-    registration: {} as Partial<Record<AssetType, RegistrationField[]>>,
+    registration: {} as RegistrationRequirements,
+    designerRegistration: {} as Partial<Record<string, DesignerRegistration>>,
     demoAccounts: [
       { id: "demo-designer", name: "샘플 디자이너", role: "designer" },
       { id: "demo-planner", name: "샘플 기획자", role: "user" },
@@ -55,6 +59,30 @@ export function accountAccess(settings: ManagementSettings, role: UserRole, acco
   return account?.overrides ?? settings.access[account?.role ?? role];
 }
 
+const designerAccountPrefix = "catalog-designer:";
+
+export function managedDemoAccounts(settings: ManagementSettings, designers: CatalogEntry[]) {
+  return [
+    ...designers.filter(entry => entry.active).map((entry): DemoAccount => {
+      const id = designerAccountPrefix + entry.id;
+      const saved = settings.demoAccounts.find(account => account.id === id);
+      return { id, role: "designer", ...saved, name: entry.label };
+    }),
+    ...settings.demoAccounts.filter(account => !account.id.startsWith(designerAccountPrefix)),
+  ];
+}
+
+export function isDesignerDemoAccount(id: string) {
+  return id.startsWith(designerAccountPrefix);
+}
+
+export function registrationPolicy(settings: ManagementSettings, type: AssetType, designerId = "") {
+  const personal = Object.hasOwn(settings.designerRegistration, designerId) ? settings.designerRegistration[designerId] : undefined;
+  const common = Object.hasOwn(settings.registration, type) ? settings.registration[type] : undefined;
+  const personalFields = personal && Object.hasOwn(personal.requirements, type) ? personal.requirements[type] : undefined;
+  return { fields: personalFields ?? common ?? [], filenamePattern: personal?.filenamePattern ?? settings.filenamePattern };
+}
+
 const koreaDate = (timestamp: number) => new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
 }).format(timestamp);
@@ -67,15 +95,15 @@ export function licenseReview(asset: DesignAsset, days: number, now = Date.now()
 }
 
 export function registrationIssues(asset: DesignAsset, settings: ManagementSettings) {
-  const fields = Object.hasOwn(settings.registration, asset.type) ? settings.registration[asset.type] : undefined;
-  const missing = (fields ?? []).filter(field => {
+  const { fields, filenamePattern } = registrationPolicy(settings, asset.type, asset.designer);
+  const missing = fields.filter(field => {
     if (field === "externalProof") return asset.resources?.includes("기타") &&
       (!asset.resourceEtc?.trim() || !asset.licenseProofs?.length);
     if (field === "tools") return !asset.tools.length;
     return !asset[field]?.trim();
   }).map(field => registrationFields[field] as string);
-  if (settings.filenamePattern && !asset.fileName.includes(settings.filenamePattern)) {
-    missing.push(`파일명에 ‘${settings.filenamePattern}’ 포함`);
+  if (filenamePattern && !asset.fileName.includes(filenamePattern)) {
+    missing.push(`파일명에 ‘${filenamePattern}’ 포함`);
   }
   return missing;
 }

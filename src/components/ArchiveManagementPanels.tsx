@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { AdminAssetEdit } from "./AdminAssetEdit";
 import { catalogLabel, catalogOptions, capacityLabel, recordedBytes, useArchiveCatalog } from "../lib/archiveCatalog";
-import { accountAccess, canRestoreEntry, describeChange, licenseReview, permissions, registrationFields, type AccessPolicy, type AuditEntry, type DemoAccount, type ManagementSettings } from "../lib/archiveManagement";
+import { accountAccess, canRestoreEntry, describeChange, isDesignerDemoAccount, licenseReview, managedDemoAccounts, permissions, registrationFields, registrationPolicy, type AccessPolicy, type AuditEntry, type DemoAccount, type ManagementSettings } from "../lib/archiveManagement";
 import type { AssetType, DesignAsset, UserRole } from "../types";
 
 export const managementPanels = {
@@ -33,7 +33,8 @@ export function ArchiveManagementPanels({ panel, assets, settings, audit, onSett
   const catalog = useArchiveCatalog();
   const [type, setType] = useState<AssetType>("상세페이지");
   const [typeName, setTypeName] = useState("");
-  const [accountId, setAccountId] = useState("");
+  const [accountId, setAccountId] = useState(() => managedDemoAccounts(settings, catalog.designers)[0]?.id ?? "");
+  const [registrationDesigner, setRegistrationDesigner] = useState("");
   const [accountName, setAccountName] = useState("");
   const [feedback, setFeedback] = useState("");
   const [review, setReview] = useState<keyof typeof reviewLabels | "">("");
@@ -49,6 +50,10 @@ export function ArchiveManagementPanels({ panel, assets, settings, audit, onSett
     for (const key of ["filenamePattern", "reminderRecipient", "expectedPath"] as const) {
       if (key in patch) patch[key] = draft[key].trim();
     }
+    if (keys.includes("designerRegistration")) {
+      patch.designerRegistration = Object.fromEntries(Object.entries(draft.designerRegistration).map(([id, rule]) =>
+        [id, { ...rule, filenamePattern: rule?.filenamePattern?.trim() }]));
+    }
     onSettings({ ...settings, ...patch }, managementPanels[panel]);
   };
   const form = (keys: (keyof ManagementSettings)[], children: React.ReactNode) =>
@@ -58,7 +63,10 @@ export function ArchiveManagementPanels({ panel, assets, settings, audit, onSett
     </form>;
 
   if (panel === "registration") {
-    const selected = draft.registration[type] ?? [];
+    const { fields, filenamePattern } = registrationPolicy(draft, type, registrationDesigner);
+    const personal = Object.hasOwn(draft.designerRegistration, registrationDesigner) ? draft.designerRegistration[registrationDesigner] : undefined;
+    const setPersonal = (value: NonNullable<typeof personal>) =>
+      change("designerRegistration", { ...draft.designerRegistration, [registrationDesigner]: value });
     return <section className="archive-management-panel">
       <h2>등록 기준</h2>
       {onAddType && <form className="archive-settings-form" onSubmit={event => {
@@ -76,19 +84,36 @@ export function ArchiveManagementPanels({ panel, assets, settings, audit, onSett
         <button type="submit" className="btn">유형 추가</button>
       </form>}
       {feedback && <p role="status">{feedback}</p>}
-      {form(["registration", "filenamePattern"], <>
+      {form(["registration", "designerRegistration", "filenamePattern"], <>
+        <label>등록 기준 적용 대상<select value={registrationDesigner} onChange={event => setRegistrationDesigner(event.target.value)}>
+          <option value="">공통 기준</option>
+          {catalogOptions(catalog, "designers", "active").map(designer => <option key={designer.id} value={designer.id}>{designer.label}</option>)}
+        </select></label>
         <label>작업 유형<select value={type} onChange={event => setType(event.target.value as AssetType)}>
           {catalogOptions(catalog, "types", "active", type).map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
         </select></label>
         <fieldset><legend>필수 등록 항목</legend>
           {(Object.keys(registrationFields) as (keyof typeof registrationFields)[]).map(field => <label key={field}>
-            <input type="checkbox" checked={selected.includes(field)} onChange={event =>
-              change("registration", { ...draft.registration, [type]: event.target.checked ? [...selected, field] : selected.filter(value => value !== field) })}/>
+            <input type="checkbox" checked={fields.includes(field)} onChange={event => {
+              const next = event.target.checked ? [...fields, field] : fields.filter(value => value !== field);
+              if (registrationDesigner) setPersonal({ ...personal, requirements: { ...personal?.requirements, [type]: next } });
+              else change("registration", { ...draft.registration, [type]: next });
+            }}/>
             {registrationFields[field]}
           </label>)}
         </fieldset>
-        <label>파일명 필수 포함 문구<input maxLength={80} value={draft.filenamePattern}
-          onChange={event => change("filenamePattern", event.target.value)} placeholder="예: _v (모든 유형에 적용)"/></label>
+        {personal?.requirements[type] && <button type="button" className="btn" onClick={() => {
+          const { [type]: discarded, ...requirements } = personal.requirements;
+          setPersonal({ ...personal, requirements });
+        }}>이 유형의 필수 항목을 공통 기준으로 복원</button>}
+        <label>파일명 필수 포함 문구<input maxLength={80} value={filenamePattern}
+          onChange={event => {
+            const value = event.target.value;
+            if (registrationDesigner) setPersonal({ ...personal, requirements: personal?.requirements ?? {}, filenamePattern: value });
+            else change("filenamePattern", value);
+          }} placeholder="예: _v (모든 유형에 적용)"/></label>
+        {personal?.filenamePattern !== undefined && <button type="button" className="btn"
+          onClick={() => setPersonal({ ...personal, filenamePattern: undefined })}>파일명 기준을 공통 기준으로 복원</button>}
       </>)}
     </section>;
   }
@@ -129,20 +154,22 @@ export function ArchiveManagementPanels({ panel, assets, settings, audit, onSett
   }
 
   if (panel === "access") {
-    const selected = draft.demoAccounts.find(account => account.id === accountId);
+    const accounts = managedDemoAccounts(draft, catalog.designers);
+    const selected = accounts.find(account => account.id === accountId);
     const access = accountAccess(draft, role, selected);
-    const updateAccount = (value: DemoAccount) => change("demoAccounts", draft.demoAccounts.map(account => account.id === value.id ? value : account));
+    const updateAccount = (value: DemoAccount) =>
+      change("demoAccounts", [...draft.demoAccounts.filter(account => account.id !== value.id), value]);
     const update = (value: AccessPolicy) => {
       if (selected) updateAccount({ ...selected, overrides: value });
       else change("access", { ...draft.access, [role]: value });
     };
     return <section className="archive-management-panel">
       <h2>계정·권한</h2>
-      <p>역할 기본값을 설정하거나 샘플 계정마다 열람·등록·수정 및 본부 접근을 설정할 수 있어요. 실제 사내 계정은 서버 연동이 필요해요.</p>
+      <p>역할 기본값을 설정하거나 등록된 업로더·디자이너를 이름으로 선택해 열람·등록·수정과 본부 접근을 설정할 수 있어요. 이 화면의 권한은 샘플 세션에 적용돼요.</p>
       <form className="archive-settings-form" onSubmit={event => {
         event.preventDefault();
         const name = accountName.trim();
-        if (!name || draft.demoAccounts.some(account => account.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+        if (!name || accounts.some(account => account.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
           setFeedback("비어 있거나 이미 사용 중인 계정 이름이에요.");
           return;
         }
@@ -159,7 +186,12 @@ export function ArchiveManagementPanels({ panel, assets, settings, audit, onSett
       {form(["access", "demoAccounts"], <>
         <label>설정 대상<select value={accountId} onChange={event => setAccountId(event.target.value)}>
           <option value="">역할 기본값</option>
-          {draft.demoAccounts.map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
+          <optgroup label="등록된 업로더·디자이너">
+            {accounts.filter(account => isDesignerDemoAccount(account.id)).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
+          </optgroup>
+          <optgroup label="기타 샘플 계정">
+            {accounts.filter(account => !isDesignerDemoAccount(account.id)).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
+          </optgroup>
         </select></label>
         <label>{selected ? "계정 기본 역할" : "기본값을 설정할 역할"}<select value={selected?.role ?? role} onChange={event => {
           const next = event.target.value as typeof role;

@@ -1,4 +1,4 @@
-import { accountAccess, canRestoreEntry, createManagementSettings, licenseReview, type AssetChange, type AuditEntry, type ManagementSettings } from "./lib/archiveManagement";
+import { accountAccess, canRestoreEntry, createManagementSettings, licenseReview, managedDemoAccounts, type AssetChange, type AuditEntry, type ManagementSettings } from "./lib/archiveManagement";
 import { addArchiveType, ArchiveCatalogContext, createArchiveCatalog } from "./lib/archiveCatalog";
 import { AdminSettingsView } from "./views/AdminSettingsView";
 import { AdminAssetsView } from "./views/AdminAssetsView";
@@ -105,7 +105,8 @@ function ArchiveApp() {
   const [fonts, setFonts] = useState<SandollFontItem[]>(INITIAL_SAN_DOLL_FONTS);
   const [userRole, setUserRole] = useState<UserRole>("designer");
   const [previewAccountId, setPreviewAccountId] = useState("");
-  const previewAccount = demo ? management.demoAccounts.find(account => account.id === previewAccountId) : undefined;
+  const demoAccounts = demo ? managedDemoAccounts(management, catalog.designers) : [];
+  const previewAccount = demoAccounts.find(account => account.id === previewAccountId);
   const canOpenAdmin = demo && userRole === "admin" && !previewAccount;
   const access = demo ? accountAccess(management, userRole, previewAccount) : null;
   const canUpload = access ? access.enabled && access.rights.view && access.rights.upload : userRole !== "user";
@@ -628,7 +629,7 @@ function ArchiveApp() {
         }}
         onRestore={restoreAssets} onEditAsset={handleUpdateAsset}
         onPreviewAccount={id => {
-          const account = management.demoAccounts.find(item => item.id === id);
+          const account = demoAccounts.find(item => item.id === id);
           if (!canOpenAdmin || !account) return;
           setView("landing");
           setPreviewAccountId(id);
