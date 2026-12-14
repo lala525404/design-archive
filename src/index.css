@@ -1477,8 +1477,9 @@ mark {
 }
 .drawer {
   padding: 30px 35px;
-  background: var(--paper);
+  background: #ffffff;
   height: 100%;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
 }

@@ -55,11 +55,11 @@ export function NavigationDrawer({
             <X size={21} />
           </button>
         </div>
-        {onOpenTeamWork && <button type="button" className="drawer-account" onClick={() => { onClose(); onOpenTeamWork(); }}>
-          <div><small>개인 계정</small><strong><TeamAccountLabel signedOutLabel="로그인 · 회원가입"/></strong></div>
-          <ArrowUpRight size={18} aria-hidden="true"/>
-        </button>}
         <nav>
+          {onOpenTeamWork && <button type="button" onClick={() => { onClose(); onOpenTeamWork(); }}>
+            <TeamAccountLabel signedOutLabel="로그인 · 회원가입"/>
+            <ArrowUpRight size={20} aria-hidden="true"/>
+          </button>}
           {(
             [
               ["landing", "처음으로"],

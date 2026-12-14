@@ -35,14 +35,5 @@
 .team-work-dialog p:empty { display: none; }
 .team-work-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.drawer .drawer-account {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  margin: 0 0 12px; padding: 12px 14px; border: 1px solid #dfe5ef;
-  border-radius: 12px; background: #f3f7ff; color: #23365f; cursor: pointer; text-align: left;
-}
-.drawer-account small, .drawer-account strong { display: block; overflow-wrap: anywhere; }
-.drawer-account small { margin-bottom: 4px; font-size: 11px; }
-.drawer-account strong { font-size: 15px; }
-.drawer-account svg { flex: none; }
 
 .team-work-dialog .team-account-fields { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
