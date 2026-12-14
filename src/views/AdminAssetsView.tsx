@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Search } from "lucide-react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { licenseReview } from "../lib/archiveManagement";
@@ -54,10 +54,20 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
   const [order, setOrder] = useState("newest");
   const [widths, setWidths] = useState<number[] | null>(null);
   const tableRef = useRef<HTMLTableElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollId = useId();
+  const [horizontal, setHorizontal] = useState({ left: false, right: false });
+  const moveTable = (direction: number) => {
+    const region = scrollRef.current;
+    if (!region) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    region.scrollBy({ left: direction * region.clientWidth * 0.7, behavior: reduceMotion ? "instant" : "smooth" });
+  };
   useEffect(() => {
     const table = tableRef.current;
     const header = table?.tHead;
-    if (!table || !header) return;
+    const region = scrollRef.current;
+    if (!table || !header || !region) return;
     let frame: number | null = null;
     const positionHeader = () => {
       frame = null;
@@ -65,6 +75,9 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
       // Keep the header aligned with the table during horizontal scrolling.
       const offset = Math.max(0, Math.min(-top, height - header.offsetHeight));
       header.style.setProperty("--sheet-header-offset", `${offset}px`);
+      const left = region.scrollLeft > 1;
+      const right = region.clientWidth > 0 && region.scrollLeft + region.clientWidth < region.scrollWidth - 1;
+      setHorizontal(previous => previous.left === left && previous.right === right ? previous : { left, right });
     };
     const schedule = () => {
       if (frame === null) frame = window.requestAnimationFrame(positionHeader);
@@ -72,12 +85,15 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
     const observer = new ResizeObserver(schedule);
     observer.observe(table);
     observer.observe(header);
+    observer.observe(region);
+    region.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule, { passive: true });
     schedule();
     return () => {
       if (frame !== null) window.cancelAnimationFrame(frame);
       observer.disconnect();
+      region.removeEventListener("scroll", schedule);
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
     };
@@ -145,7 +161,7 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
   });
 
   return <main className="page-shell archive-admin archive-admin-sheet-page">
-    <PageTitle title="전체 자산" subtitle="등록된 자산을 한 줄씩 확인하고 필요한 항목만 찾아보세요." onBack={onBack}/>
+    <PageTitle title="전체 자산" subtitle="등록된 자산을 검색하고 필요한 항목만 찾아보세요." onBack={onBack}/>
     <div className="archive-sheet-filters" role="search" aria-label="전체 자산 검색 및 필터">
       <label className="archive-sheet-search"><span>자산 검색</span><div>
         <Search size={17} aria-hidden="true"/>
@@ -190,9 +206,21 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
         setOnlySelected(false);
       }}>휴지통으로 이동</button>}
       {onSettings && <button className="btn" type="button" onClick={onSettings}>필터 목록 관리</button>}
-      {widths && <button className="btn" type="button" onClick={() => setWidths(null)}>열 너비 초기화</button>}
+      {widths && <button className="btn archive-sheet-desktop" type="button" onClick={() => setWidths(null)}>열 너비 초기화</button>}
     </div>
-    <div className={`archive-sheet-scroll${widths ? " is-resized" : ""}`} tabIndex={0} role="region" aria-label="전체 자산 표, 가로로 스크롤할 수 있습니다">
+    {(horizontal.left || horizontal.right) && <div className="archive-sheet-pan archive-sheet-desktop" role="group" aria-label="표 좌우 이동">
+      <button type="button" className="btn" aria-controls={scrollId} aria-label="표 왼쪽으로 이동" disabled={!horizontal.left}
+        onClick={() => moveTable(-1)}><ChevronLeft size={16} aria-hidden="true"/></button>
+      <button type="button" className="btn" aria-controls={scrollId} aria-label="표 오른쪽으로 이동" disabled={!horizontal.right}
+        onClick={() => moveTable(1)}><ChevronRight size={16} aria-hidden="true"/></button>
+    </div>}
+    <div id={scrollId} ref={scrollRef} className={`archive-sheet-scroll archive-sheet-desktop${widths ? " is-resized" : ""}`}
+      tabIndex={0} role="region" aria-label="전체 자산 표, 좌우 방향키로 이동"
+      onKeyDown={event => {
+        if (event.target !== event.currentTarget || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+        event.preventDefault();
+        moveTable(event.key === "ArrowLeft" ? -1 : 1);
+      }}>
       <table ref={tableRef} className="archive-sheet" aria-label="전체 자산 목록"
         style={widths ? { tableLayout: "fixed", width: widths.reduce((sum, width) => sum + width, 0), minWidth: 0 } : undefined}>
         {widths && <colgroup>{widths.map((width, index) => <col key={index} style={{ width }}/>)}</colgroup>}
@@ -255,6 +283,49 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
         )) : <tr><td className="archive-sheet-empty" colSpan={10}>{assets.length ? "검색 조건에 맞는 자산이 없어요." : "아직 등록된 자산이 없어요."}</td></tr>}</tbody>
       </table>
     </div>
+    <section className="archive-sheet-mobile" aria-label="전체 자산 카드 목록">
+      {rows.length > 0 && <label className="archive-card-select-all">
+        <input type="checkbox" checked={allVisibleSelected}
+          ref={input => { if (input) input.indeterminate = visibleSelectedCount > 0 && !allVisibleSelected; }}
+          onChange={event => changeSelection(rows.map(({ asset }) => asset.id), event.target.checked)}/>
+        현재 목록 자산 모두 선택
+      </label>}
+      {rows.length ? <ul className="archive-asset-cards">{rows.map(({ asset, department, links, size, exampleSize, displayedTools, status }) => (
+        <li key={asset.id} className="archive-asset-card">
+          <div className="archive-asset-card-heading">
+            <input type="checkbox" aria-label={asset.title + " 선택"} checked={selected.has(asset.id)}
+              onChange={event => changeSelection([asset.id], event.target.checked)}/>
+            <button type="button" className="archive-sheet-thumb" aria-label={asset.title + " 상세 보기"}
+              onClick={() => onSelectAsset(asset.id)}><DesignThumbnail asset={asset}/></button>
+            <div className="archive-asset-card-title">
+              <span>{department} · {asset.id}</span>
+              <button type="button" className="archive-sheet-name" onClick={() => onSelectAsset(asset.id)}>
+                {asset.project || asset.title || asset.fileName || "제목 없음"}
+              </button>
+              <small>{asset.fileName || asset.title || "—"}</small>
+            </div>
+          </div>
+          <div className="archive-asset-card-meta">
+            <span className={status === "verified" ? "archive-sheet-ok" : "archive-sheet-check"}>{statuses[status]}</span>
+            {asset.uploadDate && <time>{asset.uploadDate}</time>}
+            {onEditAsset && <button type="button" className="archive-sheet-edit" aria-label={asset.title + " 정보 수정"}
+              onClick={() => setEditingId(asset.id)}>정보 수정</button>}
+          </div>
+          <details>
+            <summary>자산 정보 더 보기</summary>
+            <dl>
+              {asset.requestNo && <div><dt>요청번호</dt><dd>{asset.requestNo}</dd></div>}
+              <div><dt>사용한 툴</dt><dd>{displayedTools.join(", ") || "—"}</dd></div>
+              {asset.licenseExpiresOn && <div><dt>라이선스 만료일</dt><dd>{asset.licenseExpiresOn}</dd></div>}
+              <div><dt>용량</dt><dd>{size || "—"}{exampleSize && " (예시)"}</dd></div>
+              <div><dt>저장위치</dt><dd>{asset.filePath || "—"}</dd></div>
+              {links.length > 0 && <div className="archive-sheet-path"><dt>사용 URL</dt>
+                <dd>{links.map(url => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{url}</a>)}</dd></div>}
+            </dl>
+          </details>
+        </li>
+      ))}</ul> : <p className="archive-sheet-empty">{assets.length ? "검색 조건에 맞는 자산이 없어요." : "아직 등록된 자산이 없어요."}</p>}
+    </section>
     {bulkOpen && onBulkEdit && <AdminBulkEdit assets={selectedAssets} visibleCount={visibleSelectedCount}
       onClose={() => setBulkOpen(false)} onApply={updates => { onBulkEdit(updates); setBulkOpen(false); }}/>}
     {editing && onEditAsset && <AdminAssetEdit key={editing.id} asset={editing} onClose={() => setEditingId("")}
