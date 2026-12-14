@@ -52,9 +52,45 @@ async function teamRequest<T>(data?: object, query = "") {
   return body as T;
 }
 
-function AccountForm({ busy, available, run, onLogin, onMessage }: {
+function SampleVerification({ onBack }: { onBack: () => void }) {
+  const sampleCode = "482731";
+  const [stage, setStage] = useState<"ready" | "sent" | "verified">("ready");
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  return <form className="sample-verification" onSubmit={event => {
+    event.preventDefault();
+    if (stage !== "sent") return;
+    if (code.trim() !== sampleCode) {
+      setError("샘플 메일에 표시된 6자리 코드를 입력해 주세요.");
+      return;
+    }
+    setError("");
+    setStage("verified");
+  }}>
+    <strong>샘플 인증 체험</strong>
+    <p>화면에서 인증 과정을 시연합니다. 실제 메일 발송이나 계정 생성은 하지 않아요.</p>
+    {stage === "ready" && <>
+      <label>샘플 이메일<input type="email" value="demo@kggroup.co.kr" readOnly/></label>
+      <button type="button" className="btn btn-primary" onClick={() => setStage("sent")}>샘플 인증 메일 보내기</button>
+    </>}
+    {stage === "sent" && <>
+      <div className="sample-verification-mail">
+        <strong>샘플 받은편지함</strong>
+        <p>아카이브 인증 코드 <code>{sampleCode}</code></p>
+      </div>
+      <label>샘플 인증 코드<input value={code} onChange={event => { setCode(event.target.value); setError(""); }}
+        inputMode="numeric" autoComplete="off" maxLength={6} required autoFocus/></label>
+      <p role="status">{error}</p>
+      <button type="submit" className="btn btn-primary">샘플 인증 확인</button>
+    </>}
+    {stage === "verified" && <p className="sample-verification-mail" role="status">샘플 이메일 인증을 완료했어요.</p>}
+    <button type="button" className="btn" onClick={onBack}>로그인으로 돌아가기</button>
+  </form>;
+}
+
+function AccountForm({ busy, available, run, onLogin, onMessage, onSample }: {
   busy: boolean; available: boolean; run: (operation: () => Promise<void>) => Promise<void>;
-  onLogin: (session: Session) => void; onMessage: (message: string) => void;
+  onLogin: (session: Session) => void; onMessage: (message: string) => void; onSample: () => void;
 }) {
   const [mode, setMode] = useState<"login" | "register" | "reset">("login");
   const [email, setEmail] = useState("");
@@ -104,6 +140,7 @@ function AccountForm({ busy, available, run, onLogin, onMessage }: {
         <button type="button" className="btn" disabled={busy} onClick={() => changeMode("login")}>로그인으로 돌아가기</button>
         {codeSent && <button type="button" className="btn" disabled={busy} onClick={() => setCodeSent(false)}>코드 다시 받기</button>}
       </>}
+      {(mode === "login" || emailOnly) && <button type="button" className="btn" disabled={busy} onClick={onSample}>샘플 인증 체험</button>}
     </div>
   </form>;
 }
@@ -121,6 +158,7 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
   const [localSession, setLocalSession] = useState<Session | null>(null);
   const session = account ? account.session : localSession;
   const setSession = account?.setSession ?? setLocalSession;
+  const [showSample, setShowSample] = useState(false);
   const [work, setWork] = useState<Work | null>(null);
   const [found, setFound] = useState<Work | null>(null);
   const [query, setQuery] = useState("");
@@ -162,6 +200,7 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
   const launchDialog = () => {
     const panel = dialog.current;
     if (!panel || panel.open) return;
+    setShowSample(false);
     panel.showModal();
     setFound(null);
     if (editor && !notes) setNotes(editor.initialNotes);
@@ -190,8 +229,9 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
     {editor && <button type="button" className="btn" onClick={launchDialog}><FolderSearch size={16}/> {work?.number ?? "팀 작업 저장·검색"}</button>}
     <dialog ref={dialog} className="team-work-dialog" aria-labelledby={dialogTitle} onCancel={event => { if (busy) event.preventDefault(); }}>
       <div className="handoff-heading"><h2 id={dialogTitle}>{session?.user ? "팀 작업 저장·검색" : "개인 로그인 · 작업 검색"}</h2><button type="button" className="btn" disabled={busy} onClick={() => dialog.current?.close()}>닫기</button></div>
-      {!session?.user && <AccountForm busy={busy} available={!!session} run={run} onLogin={setSession} onMessage={setMessage}/>}
-      {!session && !busy && <button className="btn" type="button" onClick={() => void refreshSession()}>서버 연결 다시 확인</button>}
+      {!session?.user && (showSample ? <SampleVerification onBack={() => setShowSample(false)}/> :
+        <AccountForm busy={busy} available={!!session} run={run} onLogin={setSession} onMessage={setMessage} onSample={() => setShowSample(true)}/>)}
+      {!showSample && !session && !busy && <button className="btn" type="button" onClick={() => void refreshSession()}>서버 연결 다시 확인</button>}
       {session?.user && <>
         <div className="handoff-heading"><strong>{session.user.name} · {teamRoleLabel[session.user.role]}</strong><button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
           setSession(await teamRequest<Session>({ action: "logout" }));
@@ -218,7 +258,7 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
           <button className="btn" type="submit" disabled={busy || editor?.disabled || !assignee || !notes.trim()}>담당 지정 · 요청 저장</button>
         </form>}
       </>}
-      <p role="status">{busy ? "처리 중…" : message}</p>
+      {!showSample && <p role="status">{busy ? "처리 중…" : message}</p>}
     </dialog>
   </>;
 }
