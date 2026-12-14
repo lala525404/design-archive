@@ -7,7 +7,7 @@ import type { DesignAsset } from "../types";
 type Props = {
   assets: DesignAsset[];
   onBack: () => void;
-  onNavigate: (view: "search" | "license" | "naming") => void;
+  onNavigate: (view: "admin-assets" | "license" | "naming") => void;
   onSelectAsset: (id: string) => void;
 };
 
@@ -19,7 +19,7 @@ export function AdminView({ assets, onBack, onNavigate, onSelectAsset }: Props) 
   const { projects, needsReview, recent } = useMemo(() => ({
     projects: groupProjects(assets).length,
     needsReview: assets.filter(asset => asset.licenseStatus !== "verified").length,
-    recent: [...assets].sort((a, b) => b.uploadDate.localeCompare(a.uploadDate)).slice(0, 6),
+    recent: [...assets].sort((a, b) => b.uploadDate.localeCompare(a.uploadDate)).slice(0, 10),
   }), [assets]);
 
   return <main className="page-shell archive-admin">
@@ -30,14 +30,14 @@ export function AdminView({ assets, onBack, onNavigate, onSelectAsset }: Props) 
       <div><FileCheck2 size={18} aria-hidden="true"/><dt>라이선스 확인 필요</dt><dd>{needsReview}건</dd></div>
     </dl>
     <section className="archive-admin-links" aria-label="관리 도구">
-      <button type="button" onClick={() => onNavigate("search")}><Files size={18} aria-hidden="true"/> 자산 관리 <ArrowUpRight size={16} aria-hidden="true"/></button>
+      <button type="button" onClick={() => onNavigate("admin-assets")}><Files size={18} aria-hidden="true"/> 자산 관리 <ArrowUpRight size={16} aria-hidden="true"/></button>
       <button type="button" onClick={() => onNavigate("license")}><FileCheck2 size={18} aria-hidden="true"/> 라이선스 확인 <ArrowUpRight size={16} aria-hidden="true"/></button>
       <button type="button" onClick={() => onNavigate("naming")}><Tags size={18} aria-hidden="true"/> 네이밍 규칙 <ArrowUpRight size={16} aria-hidden="true"/></button>
     </section>
     <section className="archive-admin-recent" aria-labelledby="archive-admin-recent-title">
       <div className="archive-admin-recent-heading">
         <h2 id="archive-admin-recent-title">최근 등록 자산</h2>
-        <button type="button" className="btn" onClick={() => onNavigate("search")}>전체 자산 보기</button>
+        <button type="button" className="btn" onClick={() => onNavigate("admin-assets")}>전체 자산 보기</button>
       </div>
       {recent.length ? <ul>{recent.map(asset => (
         <li key={asset.id}>

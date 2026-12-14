@@ -1,3 +1,4 @@
+import { AdminAssetsView } from "./views/AdminAssetsView";
 import { AdminView } from "./views/AdminView";
 import { TeamAccountActions, TeamAccountProvider, TeamWorkNavigation, TeamWorkPanel, useArchiveAccess, type Work } from "./components/TeamWorkPanel";
 /**
@@ -29,8 +30,9 @@ import { BottomNav } from "./components/BottomNav";
 import { Header } from "./components/Chrome";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 
-type View = "landing" | "search" | "browse" | "journal" | "guide" | "detail" | "project" | "upload" | "prompt" | "license" | "naming" | "admin";
-const VIEWS: View[] = ["landing", "search", "browse", "journal", "guide", "detail", "project", "upload", "prompt", "license", "naming", "admin"];
+type View = "landing" | "search" | "browse" | "journal" | "guide" | "detail" | "project" | "upload" | "prompt" | "license" | "naming" | "admin" | "admin-assets";
+const VIEWS: View[] = ["landing", "search", "browse", "journal", "guide", "detail", "project", "upload", "prompt", "license", "naming", "admin", "admin-assets"];
+const isAdminView = (view: View) => view === "admin" || view === "admin-assets";
 
 /** 화면 위치를 주소(#)에 담는다 → 브라우저 뒤로/앞으로, 새로고침, 링크 공유가 된다 */
 interface Route {
@@ -96,7 +98,7 @@ function ArchiveApp() {
   const [fonts, setFonts] = useState<SandollFontItem[]>(INITIAL_SAN_DOLL_FONTS);
   const [userRole, setUserRole] = useState<UserRole>("designer");
   const canOpenAdmin = demo && userRole === "admin";
-  const view = signedIn && (requestedView !== "admin" || canOpenAdmin) ? requestedView : "landing";
+  const view = signedIn && (!isAdminView(requestedView) || canOpenAdmin) ? requestedView : "landing";
   const [searchQuery, setSearchQuery] = useState(initial.q ?? "");
   const toRole = (r?: string): GuideRole =>
     r === "planner" || r === "admin" ? r : "uploader";
@@ -189,7 +191,7 @@ function ArchiveApp() {
   };
 
   const navigate = (r: Route, replace = false) => {
-    if (r.view === "admin" && !canOpenAdmin && signedIn) return;
+    if (isAdminView(r.view) && !canOpenAdmin && signedIn) return;
     if (!signedIn && r.view !== "landing") {
       openTeamWork();
       return;
@@ -524,6 +526,10 @@ function ArchiveApp() {
 
       {canOpenAdmin && view === "admin" && <AdminView assets={assets} onBack={() => goBack({ view: "landing" })}
         onNavigate={setView} onSelectAsset={handleSelectAsset}/>}
+
+      {canOpenAdmin && <div hidden={view !== "admin-assets"}>
+        <AdminAssetsView assets={assets} onBack={() => goBack({ view: "admin" })} onSelectAsset={handleSelectAsset}/>
+      </div>}
 
       {/* Slide-out Navigation Drawer */}
       {signedIn && <NavigationDrawer

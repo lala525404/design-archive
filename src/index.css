@@ -7595,3 +7595,35 @@ button.version-line {
   .archive-admin-summary { gap: 6px; }
   .archive-admin-summary > div { padding: 10px 8px; }
 }
+
+.archive-admin-sheet-page { max-width: 1580px; }
+.archive-sheet-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.archive-sheet-filters label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; }
+.archive-sheet-filters .archive-sheet-search { flex: 1 1 290px; min-width: 0; }
+.archive-sheet-search div, .archive-sheet-filters select {
+  min-height: 38px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 7px; background: #fff;
+}
+.archive-sheet-search div { display: flex; align-items: center; gap: 7px; }
+.archive-sheet-search input { width: 100%; min-width: 0; font: inherit; }
+.archive-sheet-count { margin: 12px 0 6px; color: #54545c; font-size: 12px; }
+.archive-sheet-scroll { max-height: min(70dvh, 720px); overflow: auto; border: 1px solid var(--line); border-radius: 9px; }
+.archive-sheet { width: 100%; min-width: 1240px; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+.archive-sheet th, .archive-sheet td { padding: 8px 10px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); vertical-align: middle; text-align: left; }
+.archive-sheet th { position: sticky; top: 0; z-index: 1; background: #f3f6fb; white-space: nowrap; }
+.archive-sheet th:last-child, .archive-sheet td:last-child { border-right: 0; }
+.archive-sheet tbody tr:last-child td { border-bottom: 0; }
+.archive-sheet tbody tr:hover { background: #f7faff; }
+.archive-sheet td:nth-child(3) { min-width: 200px; max-width: 290px; overflow-wrap: anywhere; }
+.archive-sheet td small { display: block; margin-top: 3px; color: #54545c; }
+.archive-sheet-thumb { display: block; width: 68px; height: 48px; overflow: hidden; border-radius: 5px; background: #f5f5f7; }
+.archive-sheet-thumb .design-thumbnail { width: 100%; height: 100%; }
+.archive-sheet-name { font-weight: 700; color: #164d96; text-align: left; }
+.archive-sheet-nowrap { white-space: nowrap; }
+.archive-sheet-ok, .archive-sheet-check { display: inline-block; padding: 3px 6px; border-radius: 5px; white-space: nowrap; }
+.archive-sheet-ok { color: #245b47; background: #e8f5ee; }
+.archive-sheet-check { color: #78420e; background: #fff1d9; }
+.archive-sheet-path { min-width: 145px; max-width: 240px; overflow-wrap: anywhere; }
+.archive-sheet-path a { display: block; color: #164d96; text-decoration: underline; }
+.archive-sheet-path a svg { display: inline; margin-left: 3px; }
+.archive-sheet .archive-sheet-empty { text-align: center; padding: 24px 10px; color: #54545c; }
+.archive-upload-links textarea { display: block; width: 100%; margin-top: 7px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; }

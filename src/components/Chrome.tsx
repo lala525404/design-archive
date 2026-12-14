@@ -21,7 +21,8 @@ export type AppView =
   | "prompt"
   | "license"
   | "naming"
-  | "admin";
+  | "admin"
+  | "admin-assets";
 export function Header({
   view,
   onNavigate,

@@ -1,3 +1,4 @@
+import { assetSourceUrl } from "../lib/assetLinks";
 import React, { useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -218,6 +219,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
   const [lead, setLead] = useState(CURRENT_DESIGNER);
   const [resources, setResources] = useState<string[]>([]);
   const [resourceEtc, setResourceEtc] = useState("");
+  const [sourceUrlInput, setSourceUrlInput] = useState(() => reviseTarget?.sourceUrls?.join("\n") ?? "");
   const [folderIssues, setFolderIssues] = useState<string[]>([]);
   const [folder, setFolder] = useState("");
   const [items, setItems] = useState<Item[]>([]);
@@ -422,6 +424,12 @@ export const UploadView: React.FC<UploadViewProps> = ({
       setError(`아직 확인이 필요해요: ${blocking.map((c) => c.label.replace(/ \(.*\)/, "")).join(", ")}`);
       return;
     }
+    const urlLines = sourceUrlInput.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    if (urlLines.length > 20 || urlLines.some(value => !assetSourceUrl(value))) {
+      setError("사용 URL에는 http:// 또는 https:// 주소를 줄마다 하나씩, 최대 20개 입력해 주세요.");
+      return;
+    }
+    const sourceUrls = urlLines.map(value => assetSourceUrl(value)!);
     const today = new Date().toISOString().split("T")[0];
     const licenseStatus: DesignAsset["licenseStatus"] = unconfirmed.length ? "needs_review" : "verified";
     const licenseNote = paid.length
@@ -484,6 +492,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
         uploadDate: today,
         ...(it.file.url ? { imageUrl: it.file.url } : {}),
         ...(it.file.size ? { fileSize: it.file.size } : {}),
+        ...(sourceUrls.length || isRevision ? { sourceUrls: [...new Set(sourceUrls)] } : {}),
       };
       if (m.existing) {
         updated.push({ ...m.existing, ...common, versions: [...getVersions(m.existing), entry] });
@@ -1068,6 +1077,12 @@ export const UploadView: React.FC<UploadViewProps> = ({
             ))}
           </section>
 
+          <section className="review-block archive-upload-links">
+            <label htmlFor="archive-source-urls"><strong>사용 URL</strong> <span className="review-hint">선택 · 작업에 사용한 주소를 줄마다 하나씩 입력하세요.</span></label>
+            <textarea id="archive-source-urls" rows={2} maxLength={6000} value={sourceUrlInput}
+              onChange={event => { setSourceUrlInput(event.target.value); setError(""); }} placeholder="https://example.com/reference"/>
+          </section>
+
           {/* 6. 태그 */}
           <section className="review-block review-block--tags">
             <header>
@@ -1169,3 +1184,4 @@ export const UploadView: React.FC<UploadViewProps> = ({
     </main>
   );
 };
+
