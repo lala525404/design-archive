@@ -7638,3 +7638,17 @@ button.version-line {
 .archive-sheet-selection .btn { min-height: 30px; padding: 4px 9px; font-size: 12px; }
 .archive-sheet .archive-sheet-checkbox { width: 38px; min-width: 38px; padding-inline: 8px; text-align: center; }
 .archive-sheet-checkbox input { vertical-align: middle; }
+
+.archive-sheet-scroll.is-resized { overflow-x: auto; }
+.archive-sheet th.archive-sheet-resizable { padding-inline-end: 16px; }
+.archive-sheet-resizable > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.archive-sheet-resize-handle {
+  position: absolute; inset: 0 0 0 auto; width: 10px; cursor: col-resize; touch-action: none; user-select: none;
+}
+.archive-sheet-resize-handle::after {
+  content: ""; position: absolute; inset: 5px 2px 5px auto; width: 2px; border-radius: 2px; background: #aeb8c8;
+}
+.archive-sheet-resize-handle:hover::after, .archive-sheet-resize-handle:focus-visible::after { background: var(--blue); }
+.archive-sheet-scroll.is-resized :is(.archive-sheet-project, .archive-sheet-path) { min-width: 0; max-width: none; }
+.archive-sheet-scroll.is-resized td { overflow-wrap: anywhere; }
+.archive-sheet-scroll.is-resized .archive-sheet-thumb { max-width: 100%; }

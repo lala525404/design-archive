@@ -13,9 +13,11 @@ export const SERVICES = [
   "09_마케팅",
 ] as const;
 
-/** "05_평생" → "평생" */
-export const serviceName = (folder?: string) =>
-  (folder ?? "").replace(/^\d+_/, "");
+/** 표시 이름은 NAS 폴더명과 별도로 관리한다. */
+export const serviceName = (folder?: string) => {
+  const name = (folder ?? "").replace(/^\d+_/, "");
+  return name === "교원" ? "아카데미" : name;
+};
 
 export const ASSET_TYPES: AssetType[] = [
   "상세페이지",
@@ -120,3 +122,4 @@ export function guessType(fileName: string): {
 /** 화면 표시용 리소스 목록: 기타는 실제 이름을 붙인다 */
 export const resourceLabels = (resources: string[] = [], etc?: string) =>
   resources.map((r) => (r === "기타" && etc ? `기타(${etc})` : r));
+

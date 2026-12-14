@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Search } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
@@ -14,6 +14,14 @@ const exampleSizes: Record<DesignAsset["type"], string> = {
   상세페이지: "12.8 MB", 풀페이지: "8.4 MB", 배너: "2.6 MB", 팝업: "1.9 MB",
   카드뉴스: "5.2 MB", 포스터: "14.6 MB", 편집: "21.4 MB", 썸네일: "0.9 MB", PPT: "16.2 MB",
 };
+const sheetColumns = [
+  { label: "썸네일", min: 64 }, { label: "고유번호", min: 78 },
+  { label: "본부 · 프로젝트 · 파일명", min: 120 }, { label: "등록일", min: 88 },
+  { label: "사용한 툴", min: 72 }, { label: "라이선스 확인", min: 84 },
+  { label: "용량", min: 59 }, { label: "저장위치", min: 96 }, { label: "사용 URL", min: 94 },
+];
+const maxColumnWidth = 1200;
+
 const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase();
 const registrationYear = (asset: DesignAsset) => /^\d{4}(?=\D|$)/.exec(asset.uploadDate)?.[0] || (asset.year ? String(asset.year) : "미분류");
 const departmentName = (asset: DesignAsset) => serviceName(asset.service).trim() || "미분류";
@@ -29,6 +37,21 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset }: Props) {
   const [tool, setTool] = useState("");
   const [license, setLicense] = useState("");
   const [order, setOrder] = useState("newest");
+  const [widths, setWidths] = useState<number[] | null>(null);
+  const tableRef = useRef<HTMLTableElement>(null);
+  const resize = useRef<{ index: number; x: number; widths: number[] } | null>(null);
+  const getWidths = () => {
+    if (widths) return widths;
+    const cells = tableRef.current?.tHead?.rows[0]?.cells;
+    return cells?.length === sheetColumns.length + 1
+      ? Array.from(cells, cell => Math.round(cell.getBoundingClientRect().width))
+      : null;
+  };
+  const changeWidth = (initial: number[], index: number, delta: number) => {
+    const next = [...initial];
+    next[index] = Math.min(maxColumnWidth, Math.max(sheetColumns[index - 1].min, initial[index] + delta));
+    setWidths(next);
+  };
   const { records, departments, years, types, tools } = useMemo(() => ({
     departments: unique(assets.map(departmentName)),
     years: unique(assets.map(registrationYear)).sort((a, b) => (Number(b) || 0) - (Number(a) || 0)),
@@ -106,15 +129,45 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset }: Props) {
       <label><input type="checkbox" checked={onlySelected} disabled={!onlySelected && selectedCount === 0}
         onChange={event => setOnlySelected(event.target.checked)}/> 선택한 자산만 보기</label>
       {selectedCount > 0 && <button className="btn" type="button" onClick={() => { setSelected(new Set()); setOnlySelected(false); }}>선택 해제</button>}
+      {widths && <button className="btn" type="button" onClick={() => setWidths(null)}>열 너비 초기화</button>}
     </div>
-    <div className="archive-sheet-scroll" tabIndex={0} role="region" aria-label="전체 자산 표, 가로로 스크롤할 수 있습니다">
-      <table className="archive-sheet" aria-label="전체 자산 목록">
+    <div className={`archive-sheet-scroll${widths ? " is-resized" : ""}`} tabIndex={0} role="region" aria-label="전체 자산 표, 가로로 스크롤할 수 있습니다">
+      <table ref={tableRef} className="archive-sheet" aria-label="전체 자산 목록"
+        style={widths ? { tableLayout: "fixed", width: widths.reduce((sum, width) => sum + width, 0), minWidth: 0 } : undefined}>
+        {widths && <colgroup>{widths.map((width, index) => <col key={index} style={{ width }}/>)}</colgroup>}
         <thead><tr>
           <th className="archive-sheet-checkbox" scope="col"><input type="checkbox" aria-label="현재 목록 자산 모두 선택"
             checked={allVisibleSelected} disabled={rows.length === 0}
             ref={input => { if (input) input.indeterminate = visibleSelectedCount > 0 && !allVisibleSelected; }}
             onChange={event => changeSelection(rows.map(({ asset }) => asset.id), event.target.checked)}/></th>
-          {["썸네일", "고유번호", "본부 · 프로젝트 · 파일명", "등록일", "사용한 툴", "라이선스 확인", "용량", "저장위치", "사용 URL"].map(label => <th key={label} scope="col">{label}</th>)}
+          {sheetColumns.map(({ label, min }, position) => {
+            const index = position + 1;
+            return <th key={label} scope="col" className="archive-sheet-resizable">
+              <span>{label}</span>
+              <div role="separator" tabIndex={0} aria-orientation="vertical"
+                aria-label={`${label} 열 너비 조절`} aria-valuemin={min} aria-valuemax={maxColumnWidth} aria-valuenow={widths?.[index]}
+                className="archive-sheet-resize-handle" title="경계를 드래그해 열 너비 조절"
+                onPointerDown={event => {
+                  if (event.button !== 0) return;
+                  const initial = getWidths();
+                  if (!initial) return;
+                  event.preventDefault();
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  resize.current = { index, x: event.clientX, widths: initial };
+                }}
+                onPointerMove={event => {
+                  const drag = resize.current;
+                  if (drag?.index === index) changeWidth(drag.widths, index, event.clientX - drag.x);
+                }}
+                onLostPointerCapture={() => { resize.current = null; }}
+                onKeyDown={event => {
+                  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                  event.preventDefault();
+                  const initial = getWidths();
+                  if (initial) changeWidth(initial, index, event.key === "ArrowRight" ? 10 : -10);
+                }}/>
+            </th>;
+          })}
         </tr></thead>
         <tbody>{rows.length ? rows.map(({ asset, department: assetDepartment, links, size, exampleSize }) => (
           <tr key={asset.id}>
