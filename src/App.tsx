@@ -1,4 +1,4 @@
-import { TeamAccountProvider, TeamWorkNavigation, TeamWorkPanel, type Work } from "./components/TeamWorkPanel";
+import { TeamAccountProvider, TeamWorkNavigation, TeamWorkPanel, useTeamAccountUser, type Work } from "./components/TeamWorkPanel";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -75,8 +75,15 @@ function hashToRoute(hash: string): Route {
 }
 
 export default function App() {
+  return <TeamAccountProvider><ArchiveApp/></TeamAccountProvider>;
+}
+
+function ArchiveApp() {
+  const user = useTeamAccountUser();
+  const signedIn = !!user;
   const initial = useRef(hashToRoute(window.location.hash)).current;
-  const [view, setViewState] = useState<View>(initial.view);
+  const [requestedView, setViewState] = useState<View>(initial.view);
+  const view = signedIn ? requestedView : "landing";
   const [selectedProjectKey, setSelectedProjectKey] = useState(initial.key ?? "");
   // 업로드 화면을 어떤 목적으로 열었는지 (프로젝트에 파일 추가 / 특정 파일 수정본)
   const [uploadPreset, setUploadPreset] = useState<{ folder?: string; reviseId?: string }>({
@@ -107,6 +114,16 @@ export default function App() {
   const [incomingWork, setIncomingWork] = useState<Work | null>(null);
   const [openToolDesignRequest, setOpenToolDesignRequest] = useState(0);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const openTeamWork = () => setOpenTeamWorkRequest(value => value + 1);
+  const openMenu = () => {
+    if (signedIn) setIsDrawerOpen(true);
+    else openTeamWork();
+  };
+  useEffect(() => {
+    if (signedIn) return;
+    setIsDrawerOpen(false);
+    setIncomingWork(null);
+  }, [signedIn]);
   const [sampleJob, setSampleJob] = useState<SampleJob>({ status: "idle", startedAt: 0, progress: 0 });
   const [sampleCourseVisible, setSampleCourseVisible] = useState(false);
   const courseVisibleRef = useRef(false);
@@ -156,6 +173,10 @@ export default function App() {
   };
 
   const navigate = (r: Route, replace = false) => {
+    if (!signedIn && r.view !== "landing") {
+      openTeamWork();
+      return;
+    }
     scrolls.current.set(idxRef.current, window.scrollY);
     if (!replace) idxRef.current += 1;
     const state = { idx: idxRef.current };
@@ -195,8 +216,13 @@ export default function App() {
   }, [view, selectedAssetId, selectedProjectKey, folderPath.join("/"), postId]);
 
   const setView = (v: View) => navigate({ view: v });
-  const openTeamWork = () => setOpenTeamWorkRequest(value => value + 1);
+  const openSecondaryDesign = () => {
+    if (!signedIn) { openTeamWork(); return; }
+    setOpenToolDesignRequest(value => value + 1);
+    if (view !== "prompt") setView("prompt");
+  };
   const openTeamWorkItem = (work: Work) => {
+    if (!signedIn) return;
     setIncomingWork({ ...work });
     if (view !== "prompt") setView("prompt");
   };
@@ -282,7 +308,6 @@ export default function App() {
   const myUploadsCount = assets.filter((a) => a.designer === CURRENT_DESIGNER).length;
 
   return (
-    <TeamAccountProvider>
     <TeamWorkNavigation.Provider value={{ incoming: incomingWork, open: openTeamWorkItem }}>
     <TeamWorkPanel launchRequest={openTeamWorkRequest}/>
     <div
@@ -295,7 +320,7 @@ export default function App() {
       <Header
         view={view}
         onNavigate={(v) => (v === "upload" ? openUpload() : setView(v))}
-        onOpenMenu={() => setIsDrawerOpen(true)}
+        onOpenMenu={openMenu}
         canUpload={userRole !== "user"}
       />
       )}
@@ -314,9 +339,11 @@ export default function App() {
       {/* Main View Switcher */}
       {view === "landing" && (
         <LandingView
-          assets={assets}
+          assets={signedIn ? assets : INITIAL_ASSETS}
+          serviceLocked={!signedIn}
+          onOpenSecondaryDesign={openSecondaryDesign}
           onSearch={handleSearch}
-          onOpenMenu={() => setIsDrawerOpen(true)}
+          onOpenMenu={openMenu}
           onSelectAsset={handleSelectAsset}
           onNavigateToLicense={() => setView("license")}
           onNavigate={(v) => (v === "upload" ? openUpload() : setView(v))}
@@ -341,7 +368,7 @@ export default function App() {
       )}
 
       {/* 검색 화면은 계속 띄워 두고 숨기기만 한다 → 뒤로 오면 필터·보기 방식이 그대로 */}
-      <div hidden={view !== "search"}>
+      {signedIn && <div hidden={view !== "search"}>
         <SearchView
           key={searchSession}
           assets={assets}
@@ -349,11 +376,11 @@ export default function App() {
           onSearchChange={handleSearchChange}
           onSelectAsset={handleSelectAsset}
           onOpenPromptStudio={handleOpenPromptStudio}
-          onOpenMenu={() => setIsDrawerOpen(true)}
+          onOpenMenu={openMenu}
           onNavigateHome={() => setView("landing")}
           onSelectProject={handleSelectProject}
         />
-      </div>
+      </div>}
 
       {view === "guide" && (
         <GuideView
@@ -412,7 +439,7 @@ export default function App() {
           onSimilarSearch={handleSearch}
           onOpenPromptStudio={handleOpenPromptStudio}
           onUpdateAsset={handleUpdateAsset}
-          onOpenMenu={() => setIsDrawerOpen(true)}
+          onOpenMenu={openMenu}
           userRole={userRole}
           allAssets={assets}
           onSelectAsset={handleSelectAsset}
@@ -432,12 +459,12 @@ export default function App() {
         />
       )}
 
-      <div hidden={view !== "prompt"}>
+      {signedIn && <div hidden={view !== "prompt"}>
         <PromptStudioView
           initialAsset={promptAsset}
           allAssets={assets}
           onBack={() => goBack({ view: "landing" })}
-          onOpenMenu={() => setIsDrawerOpen(true)}
+          onOpenMenu={openMenu}
           sampleJob={sampleJob}
           onStartSample={startSampleJob}
           onResetSample={() => { setSampleNotice(false); setSampleJob({ status: "idle", startedAt: 0, progress: 0 }); }}
@@ -448,14 +475,14 @@ export default function App() {
           openCourseRequest={openCourseRequest}
           openToolDesignRequest={openToolDesignRequest}
         />
-      </div>
+      </div>}
 
       {view === "license" && (
         <LicenseManagementView
           fonts={fonts}
           assets={assets}
           onBack={() => goBack({ view: "landing" })}
-          onOpenMenu={() => setIsDrawerOpen(true)}
+          onOpenMenu={openMenu}
           onSelectAsset={handleSelectAsset}
         />
       )}
@@ -463,12 +490,12 @@ export default function App() {
       {view === "naming" && (
         <NamingRuleView
           onBack={() => goBack({ view: "landing" })}
-          onOpenMenu={() => setIsDrawerOpen(true)}
+          onOpenMenu={openMenu}
         />
       )}
 
       {/* Slide-out Navigation Drawer */}
-      <NavigationDrawer
+      {signedIn && <NavigationDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         currentRole={userRole}
@@ -477,22 +504,21 @@ export default function App() {
         myUploadsCount={myUploadsCount}
         onOpenTeamWork={openTeamWork}
         onOpenTool={(tool) => { if (tool === "course") setOpenCourseRequest(value => value + 1); else setOpenToolDesignRequest(value => value + 1); if (view !== "prompt") setView("prompt"); }}
-      />
+      />}
 
       {/* Secondary Bottom Navigation Bar */}
-      <BottomNav
+      {signedIn && <BottomNav
         currentView={view}
         onNavigate={(newView) => (newView === "upload" ? openUpload() : setView(newView))}
-        onOpenMenu={() => setIsDrawerOpen(true)}
+        onOpenMenu={openMenu}
         userRole={userRole}
-      />
-      {showSampleJobIndicator(sampleCourseVisible, sampleJob.status) && <div className="sample-job-floating">
+      />}
+      {signedIn && showSampleJobIndicator(sampleCourseVisible, sampleJob.status) && <div className="sample-job-floating">
         {sampleNotice && sampleJob.status === "complete" && <div className="sample-job-notice" role="status"><button type="button" className="sample-job-close" aria-label="샘플 알림 닫기" onClick={() => setSampleNotice(false)}>×</button><strong>샘플 교안이 준비됐어요</strong><span>미리 준비한 {SAMPLE_PAGE_COUNT}장 예시를 확인해 보세요.</span></div>}
         <button type="button" className="sample-job-link" onClick={() => { setSampleNotice(false); if (view !== "prompt") setView("prompt"); setOpenJobRequest(value => value + 1); }}>{sampleJob.status === "running" ? `샘플 체험 중 · ${sampleJob.progress}/${SAMPLE_PAGE_COUNT}` : "샘플 교안 확인하기"}</button>
       </div>}
     </div>
     </TeamWorkNavigation.Provider>
-    </TeamAccountProvider>
   );
 }
 

@@ -1,6 +1,6 @@
 import { TeamAccountLabel } from "../components/TeamWorkPanel";
 import React, { useMemo, useState } from "react";
-import { ChevronRight, FolderOpen, Menu, Plus, Search } from "lucide-react";
+import { ChevronRight, FolderOpen, Menu, Plus, Search, WandSparkles } from "lucide-react";
 import { DesignAsset } from "../types";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { serviceName } from "../lib/taxonomy";
@@ -16,6 +16,8 @@ interface Props {
   onSelectProject?: (key: string) => void;
   canUpload?: boolean;
   onOpenTeamWork?: () => void;
+  onOpenSecondaryDesign?: () => void;
+  serviceLocked?: boolean;
 }
 
 /**
@@ -31,8 +33,14 @@ export function LandingView({
   onSelectProject,
   canUpload = true,
   onOpenTeamWork,
+  onOpenSecondaryDesign,
+  serviceLocked = false,
 }: Props) {
   const [query, setQuery] = useState("");
+  const useService = (action: () => void) => {
+    if (serviceLocked) onOpenTeamWork?.();
+    else action();
+  };
 
   const recent = useMemo(
     () => [...assets].sort((a, b) => b.uploadDate.localeCompare(a.uploadDate)),
@@ -68,7 +76,7 @@ export function LandingView({
         {onOpenTeamWork && <button type="button" className="landing2-login" onClick={onOpenTeamWork}>
           <TeamAccountLabel signedOutLabel="로그인"/>
         </button>}
-        <button type="button" className="landing2-menu" onClick={onOpenMenu} aria-label="전체 메뉴 열기">
+        <button type="button" className="landing2-menu" onClick={() => useService(onOpenMenu)} aria-label="전체 메뉴 열기">
           <Menu size={22} />
         </button>
       </div>
@@ -86,7 +94,7 @@ export function LandingView({
                 type="button"
                 className={`folder-card folder-card--${i}`}
                 style={{ animationDelay: `${120 + Math.abs(i - 2) * 70}ms` }}
-                onClick={() => onSelectAsset(a.id)}
+                onClick={() => useService(() => onSelectAsset(a.id))}
                 aria-label={`${a.title} 보기`}
               >
                 <DesignThumbnail asset={a} fit="cover" />
@@ -100,7 +108,7 @@ export function LandingView({
               <ul className="folder-list" aria-label="최근 프로젝트">
                 {recentProjects.slice(0, 3).map((p) => (
                   <li key={p.key}>
-                    <button type="button" onClick={() => onSelectProject?.(p.key)}>
+                    <button type="button" onClick={() => useService(() => onSelectProject?.(p.key))}>
                       <strong>{p.project}</strong>
                       <span>
                         {serviceName(p.service)} · {typeSummary(p.files).join(", ")}
@@ -115,13 +123,15 @@ export function LandingView({
                 role="search"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  onSearch(query.trim());
+                  useService(() => onSearch(query.trim()));
                 }}
               >
                 <input
-                  value={query}
+                  value={serviceLocked ? "" : query}
+                  readOnly={serviceLocked}
+                  onClick={serviceLocked ? onOpenTeamWork : undefined}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="프로젝트, 작업 유형, 디자이너로 검색"
+                  placeholder={serviceLocked ? "로그인 후 아카이브 검색" : "프로젝트, 작업 유형, 디자이너로 검색"}
                   aria-label="디자인 자산 검색"
                 />
                 <button type="submit" className="folder-search-go" aria-label="검색">
@@ -136,25 +146,29 @@ export function LandingView({
 
         <div className="hero-actions">
           {canUpload && (
-            <button className="hero-pill hero-pill--primary" onClick={() => onNavigate?.("upload")}>
+            <button className="hero-pill hero-pill--primary" onClick={() => useService(() => onNavigate?.("upload"))}>
               <Plus size={16} strokeWidth={2.4} />
               등록하기
             </button>
           )}
           <button
             className={`hero-pill ${canUpload ? "" : "hero-pill--primary"}`}
-            onClick={() => onSearch("")}
+            onClick={() => useService(() => onSearch(""))}
           >
             둘러보기
             <ChevronRight size={16} strokeWidth={2.4} />
           </button>
-          <button className="hero-pill" onClick={() => onNavigate?.("browse")}>
+          <button className="hero-pill" onClick={() => useService(() => onNavigate?.("browse"))}>
             <FolderOpen size={16} strokeWidth={2.2} />
             폴더로 보기
           </button>
+          {onOpenSecondaryDesign && <button type="button" className="hero-pill" onClick={() => useService(onOpenSecondaryDesign)}>
+            <WandSparkles size={16} strokeWidth={2.2} />
+            2차 창작하기
+          </button>}
         </div>
 
-        <button className="hero-first" onClick={() => onNavigate?.("guide")}>
+        <button className="hero-first" onClick={() => useService(() => onNavigate?.("guide"))}>
           <span className="hero-first-dot" aria-hidden="true">?</span>
           처음이신가요? <b>역할별 사용 가이드</b>
           <ChevronRight size={14} strokeWidth={2.4} />

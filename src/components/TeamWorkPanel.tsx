@@ -25,6 +25,10 @@ export function TeamAccountProvider({ children }: { children: React.ReactNode })
   return <TeamAccount.Provider value={{ session, setSession }}>{children}</TeamAccount.Provider>;
 }
 
+export function useTeamAccountUser() {
+  return useContext(TeamAccount)?.session?.user ?? null;
+}
+
 export function TeamAccountLabel({ signedOutLabel }: { signedOutLabel: string }) {
   const user = useContext(TeamAccount)?.session?.user;
   return <>{user ? `${user.name} · ${teamRoleLabel[user.role]}` : signedOutLabel}</>;
