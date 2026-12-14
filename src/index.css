@@ -289,12 +289,14 @@ input[type="radio"] {
   bottom: -1px;
 }
 .header-actions {
+  --header-control-height: 40px;
   display: flex;
   gap: 12px;
 }
 .header-upload {
-  min-height: 40px;
-  padding: 9px 14px;
+  height: var(--header-control-height);
+  min-height: var(--header-control-height);
+  padding: 0 14px;
 }
 .header-actions .icon-btn {
   height: 40px;
@@ -1493,7 +1495,6 @@ mark {
   padding-bottom: 8px;
 }
 .drawer-head .team-top-account { max-width: calc(100% - 44px); }
-.drawer-head .landing2-login { border-color: transparent; padding-inline: 0; color: #1d1d1f; }
 .drawer-head .icon-btn {
   flex: none;
   border: 0;
@@ -7729,6 +7730,53 @@ button.version-line {
 .archive-management-form > .btn, .archive-management-panel > .btn { justify-self: start; }
 .archive-management-panel details { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 .archive-management-panel summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+.archive-access-heading, .archive-access-fields, .archive-access-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.archive-access-heading { justify-content: space-between; align-items: start; }
+.archive-access-heading p { margin-top: 3px; color: #54545c; }
+.archive-access-heading .archive-access-add { flex: 0 1 auto; }
+.archive-access-add > summary { display: inline-flex; }
+.archive-access-add > summary::before { content: "+"; margin-inline-end: 5px; }
+.archive-access-add[open] > summary::before { content: "−"; }
+.archive-access-add form { margin: 6px 0 0; }
+.archive-access-form { max-width: none; gap: 10px; }
+.archive-access-fields { align-items: end; }
+.archive-access-select {
+  display: grid;
+  gap: 4px;
+  flex: 0 1 205px;
+  min-width: 0;
+}
+.archive-access-select select { width: 100%; min-height: 36px; }
+.archive-access-fields > .archive-access-toggle,
+.archive-access-options fieldset label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  max-width: 100%;
+}
+.archive-access-fields > .archive-access-toggle { min-height: 36px; padding-inline: 4px; white-space: nowrap; }
+.archive-access-toggle input, .archive-access-options input[type="checkbox"] {
+  position: static;
+  display: inline-block;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.archive-access-fields .archive-access-actions { min-height: 36px; color: #54545c; font-size: 12px; }
+.archive-access-options { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; }
+.archive-access-options fieldset { min-width: 0; padding: 5px 9px 8px; gap: 2px 12px; align-content: start; }
+.archive-access-actions .btn { max-width: 100%; }
+@media (max-width: 620px) {
+  .archive-access-select { flex: 1 1 112px; }
+  .archive-access-options { grid-template-columns: minmax(0, 1fr); }
+}
 .archive-management-diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 8px; }
 .archive-management-diff pre { max-height: 220px; overflow: auto; white-space: pre-wrap; font-size: 11px; background: #f5f6f8; padding: 8px; }
 .archive-asset-edit > .archive-edit-grid { margin: 12px 0; }
@@ -7794,4 +7842,48 @@ button.version-line {
   .archive-asset-card dl > div { display: grid; grid-template-columns: minmax(65px, auto) minmax(0, 1fr); gap: 8px; max-width: none; }
   .archive-asset-card dt { color: #54545c; }
   .archive-asset-card dd { min-width: 0; overflow-wrap: anywhere; }
+}
+
+.account-profile-page { max-width: 1040px; padding-bottom: 32px; }
+.account-profile-page .page-title { margin-bottom: 20px; }
+.account-profile-form { display: grid; gap: 14px; }
+.account-profile-form fieldset {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 14px 14px;
+}
+.account-profile-form legend { padding-inline: 5px; font-size: 14px; font-weight: 700; }
+.account-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  align-items: end;
+  gap: 10px 14px;
+}
+.account-profile-grid > label, .account-profile-photo label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.account-profile-grid input {
+  width: 100%;
+  min-height: 36px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-weight: 400;
+}
+.account-profile-grid input[readonly] { background: #f5f6f8; }
+.account-profile-photo { display: flex; flex-wrap: wrap; align-items: end; gap: 6px 9px; grid-column: span 2; }
+.account-profile-photo .profile-avatar { width: 52px; height: 52px; }
+.account-profile-photo label { flex: 1 1 155px; }
+.account-profile-photo input { font-size: 12px; }
+.account-profile-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.account-profile-actions span { font-size: 13px; color: #505866; }
+@media (max-width: 520px) {
+  .account-profile-photo { grid-column: 1 / -1; }
+  .account-profile-page { padding-bottom: 88px; }
 }

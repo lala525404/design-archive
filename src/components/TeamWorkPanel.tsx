@@ -1,10 +1,11 @@
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { AccountProfileProvider, ProfileAvatar, useAccountProfile } from "./AccountProfile";
 import { FolderSearch, Save } from "lucide-react";
 
 type Kind = "course" | "design";
 type Member = { id: string; name: string; role: "planner" | "designer" | "developer" | "pending" };
 export type Work = { number: string; kind: Kind; owner: string; assignee: string | null; revision: number; notes: string; snapshot: unknown };
-type Session = { user: Member | null; designers: Member[] };
+type Session = { user: (Member & { email?: string }) | null; designers: Member[] };
 const teamRoleLabel: Record<Member["role"], string> = {
   planner: "기획자", designer: "디자이너", developer: "개발자", pending: "역할 지정 대기",
 };
@@ -25,7 +26,11 @@ export function TeamAccountProvider({ children }: { children: React.ReactNode })
     }).catch(() => { /* The login panel reports connection failures. */ });
     return () => { active = false; };
   }, []);
-  return <TeamAccount.Provider value={{ session, setSession, demo, setDemo }}>{children}</TeamAccount.Provider>;
+  const demoActive = demo && !session?.user;
+  const identity = session?.user ?? (demoActive ? { id: "demo", name: "샘플 이용자" } : null);
+  return <TeamAccount.Provider value={{ session, setSession, demo, setDemo }}>
+    <AccountProfileProvider identity={identity} demo={demoActive}>{children}</AccountProfileProvider>
+  </TeamAccount.Provider>;
 }
 
 export function useArchiveAccess() {
@@ -34,14 +39,12 @@ export function useArchiveAccess() {
   return { user, demo: !!account?.demo && !user };
 }
 
-export function TeamAccountLabel({ signedOutLabel }: { signedOutLabel: string }) {
-  const { user, demo } = useArchiveAccess();
-  return <>{user ? `${user.name} · ${teamRoleLabel[user.role]}` : demo ? "샘플 이용자" : signedOutLabel}</>;
-}
-
-export function TeamAccountActions({ onOpen }: { onOpen: () => void }) {
+export function TeamAccountActions({ onOpen, onProfile }: { onOpen?: () => void; onProfile?: () => void }) {
   const account = useContext(TeamAccount);
   const { user, demo } = useArchiveAccess();
+  const { identity, profile } = useAccountProfile();
+  const name = profile.name || identity?.name;
+  const accountTitle = user ? `${name} · ${teamRoleLabel[user.role]}` : `${name} · 샘플 계정`;
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const logout = async () => {
@@ -54,9 +57,15 @@ export function TeamAccountActions({ onOpen }: { onOpen: () => void }) {
     finally { setBusy(false); }
   };
   return <div className="team-top-account">
-    <button type="button" className="landing2-login" onClick={onOpen}>
-      <TeamAccountLabel signedOutLabel="로그인"/>
-    </button>
+    {identity ? (
+      onProfile ? <button type="button" className="team-profile-entry" onClick={onProfile}>
+        <ProfileAvatar photo={profile.photo}/>
+        <span><strong title={accountTitle}>{name}</strong><span>개인정보 설정</span></span>
+      </button> : <span className="team-account-identity">
+        <ProfileAvatar photo={profile.photo}/>
+        <span title={accountTitle}>{name}</span>
+      </span>
+    ) : onOpen && <button type="button" className="landing2-login" onClick={onOpen}>로그인</button>}
     {(user || demo) && <button type="button" className="team-top-logout" disabled={busy} onClick={() => void logout()}>
       {busy ? "처리 중…" : "로그아웃"}
     </button>}

@@ -11,7 +11,7 @@ interface Props {
   previewName?: string;
   onRoleChange: (r: UserRole) => void;
   onNavigate: (
-    v: "landing" | "search" | "browse" | "journal" | "guide" | "upload" | "prompt" | "license" | "naming" | "admin",
+    v: "landing" | "search" | "browse" | "journal" | "guide" | "upload" | "prompt" | "license" | "naming" | "admin" | "profile",
   ) => void;
   myUploadsCount: number;
   onOpenTeamWork?: () => void;
@@ -57,9 +57,7 @@ export function NavigationDrawer({
     >
       <div className="drawer">
         <div className="drawer-head">
-          {onOpenTeamWork
-            ? <TeamAccountActions onOpen={() => { onClose(); onOpenTeamWork(); }}/>
-            : <span>전체 메뉴</span>}
+          <TeamAccountActions onProfile={() => nav("profile")}/>
           <button className="icon-btn" onClick={onClose} aria-label="메뉴 닫기">
             <X size={21} />
           </button>
@@ -67,22 +65,23 @@ export function NavigationDrawer({
         <nav>
           {(
             [
-              ...(canOpenAdmin ? [["admin", "관리자 페이지"]] : []),
+              ...(canOpenAdmin ? [["admin", "관리자 페이지"]] as const : []),
               ["landing", "처음으로"],
               ["search", "자산 찾기"],
-              ...(canUpload ? [["upload", "자산 등록"]] : []),
+              ...(canUpload ? [["upload", "자산 등록"]] as const : []),
               ["browse", "폴더로 보기"],
               ["journal", "디자인 저널"],
               ["license", "라이선스 확인"],
-              ...(currentRole !== "user" ? [["naming", "네이밍 규칙"]] : []),
+              ...(currentRole !== "user" ? [["naming", "네이밍 규칙"]] as const : []),
               ["guide", "사용 가이드"],
             ] as const
           ).map(([v, label]) => (
-            <button key={v} onClick={() => nav(v as any)}>
+            <button key={v} onClick={() => nav(v)}>
               {label}
               <ArrowUpRight size={20} />
             </button>
           ))}
+          {onOpenTeamWork && <button type="button" onClick={() => { onClose(); onOpenTeamWork(); }}>팀 작업 저장·검색 <ArrowUpRight size={20}/></button>}
           <div className="drawer-tool-group"><strong>제작 도구</strong><button type="button" onClick={() => { onOpenTool?.("course"); onClose(); }}>교안 만들기 <ArrowUpRight size={18}/></button><button type="button" onClick={() => { onOpenTool?.("design"); onClose(); }}>2차 디자인 만들기 <ArrowUpRight size={18}/></button></div>
         </nav>
         <div className="drawer-bottom">

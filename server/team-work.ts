@@ -8,7 +8,7 @@ const SESSION_SECONDS = 8 * 60 * 60;
 const COOKIE = "da_team";
 const prefix = "design-archive:team:v1:";
 const numberPattern = /^(교안|디자인)-\d{4}-\d{4,12}$/;
-type User = { id: string; name: string; role: "planner" | "designer" | "developer" | "pending" };
+type User = { id: string; name: string; role: "planner" | "designer" | "developer" | "pending"; email?: string };
 type Member = { id: string; name: string; role: Exclude<User["role"], "pending">; hash?: string; email?: string };
 type Work = {
   number: string; kind: "course" | "design"; owner: string; assignee: string | null;
@@ -64,7 +64,7 @@ export function createTeamHandler(members: Member[], command: Command, deliver?:
     const emailUser = await accounts.sessionUser(sessionValue);
     if (!emailUser) return members.find(member => member.id === sessionValue && member.hash) ?? null;
     const approved = members.find(member => member.email === emailUser.email);
-    return { id: approved?.id ?? emailUser.email, name: emailUser.name, role: approved?.role ?? "pending" };
+    return { id: approved?.id ?? emailUser.email, name: emailUser.name, role: approved?.role ?? "pending", email: emailUser.email };
   };
 
   return async (request: Request): Promise<Response> => {
@@ -73,6 +73,7 @@ export function createTeamHandler(members: Member[], command: Command, deliver?:
     });
     const cookie = (token: string, age: number) => `${COOKIE}=${token}; Path=/api/team-work; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`;
     const publicMember = ({id, name, role}: User) => ({id, name, role});
+    const ownMember = (user: User) => ({ ...publicMember(user), email: user.email });
     try {
       const url = new URL(request.url);
       const session = (request.headers.get("cookie") ?? "").match(/(?:^|;\s*)da_team=([\w-]{43})(?:;|$)/)?.[1];
@@ -80,7 +81,7 @@ export function createTeamHandler(members: Member[], command: Command, deliver?:
       const userId = sessionKey ? await command(["GET", sessionKey]) : null;
       const user = await resolveUser(userId);
       if (request.method === "GET" && !url.searchParams.has("number")) {
-        return reply(200, { user: user ? publicMember(user) : null, designers: user && user.role !== "pending" ? members.filter(member => member.role === "designer" && member.id !== user.id).map(publicMember) : [] });
+        return reply(200, { user: user ? ownMember(user) : null, designers: user && user.role !== "pending" ? members.filter(member => member.role === "designer" && member.id !== user.id).map(publicMember) : [] });
       }
       if (request.method === "GET") {
         if (!user) return reply(401, { error: "팀 로그인 후 검색해 주세요." });
@@ -120,7 +121,7 @@ export function createTeamHandler(members: Member[], command: Command, deliver?:
         const token = randomBytes(32).toString("base64url");
         await command(["SET", prefix + "session:" + digest(token), identity!, "EX", SESSION_SECONDS]);
         if (sessionKey) await command(["DEL", sessionKey]);
-        return reply(200, { user: publicMember(member), designers: member.role === "pending" ? [] :
+        return reply(200, { user: ownMember(member), designers: member.role === "pending" ? [] :
           members.filter(candidate => candidate.role === "designer" && candidate.id !== member.id).map(publicMember) }, cookie(token, SESSION_SECONDS));
       }
       if (body.action === "logout") {

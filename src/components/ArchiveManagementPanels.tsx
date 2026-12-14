@@ -163,65 +163,83 @@ export function ArchiveManagementPanels({ panel, assets, settings, audit, onSett
       if (selected) updateAccount({ ...selected, overrides: value });
       else change("access", { ...draft.access, [role]: value });
     };
-    return <section className="archive-management-panel">
-      <h2>계정·권한</h2>
-      <p>역할 기본값을 설정하거나 등록된 업로더·디자이너를 이름으로 선택해 열람·등록·수정과 본부 접근을 설정할 수 있어요. 이 화면의 권한은 샘플 세션에 적용돼요.</p>
-      <form className="archive-settings-form" onSubmit={event => {
-        event.preventDefault();
-        const name = accountName.trim();
-        if (!name || accounts.some(account => account.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-          setFeedback("비어 있거나 이미 사용 중인 계정 이름이에요.");
-          return;
-        }
-        const id = crypto.randomUUID();
-        change("demoAccounts", [...draft.demoAccounts, { id, name, role }]);
-        setAccountId(id);
-        setAccountName("");
-        setFeedback("샘플 계정을 추가했어요. 권한을 확인하고 설정을 저장해 주세요.");
-      }}>
-        <label>새 샘플 계정 이름<input value={accountName} onChange={event => setAccountName(event.target.value)} maxLength={40} required/></label>
-        <button type="submit" className="btn">계정 추가</button>
-      </form>
+    return <section className="archive-management-panel archive-access-panel">
+      <div className="archive-access-heading">
+        <div>
+          <h2>계정·권한</h2>
+          <p>등록된 디자이너의 권한과 접근 본부를 설정해요.</p>
+        </div>
+        <details className="archive-access-add">
+          <summary className="btn">샘플 계정 추가</summary>
+          <form className="archive-settings-form" onSubmit={event => {
+            event.preventDefault();
+            const name = accountName.trim();
+            if (!name || accounts.some(account => account.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+              setFeedback("비어 있거나 이미 사용 중인 계정 이름이에요.");
+              return;
+            }
+            const id = crypto.randomUUID();
+            change("demoAccounts", [...draft.demoAccounts, { id, name, role }]);
+            setAccountId(id);
+            setAccountName("");
+            setFeedback("샘플 계정을 추가했어요. 권한을 확인하고 설정을 저장해 주세요.");
+          }}>
+            <label>새 샘플 계정 이름<input value={accountName} onChange={event => setAccountName(event.target.value)} maxLength={40} required/></label>
+            <button type="submit" className="btn">계정 추가</button>
+          </form>
+        </details>
+      </div>
       {feedback && <p role="status">{feedback}</p>}
-      {form(["access", "demoAccounts"], <>
-        <label>설정 대상<select value={accountId} onChange={event => setAccountId(event.target.value)}>
-          <option value="">역할 기본값</option>
-          <optgroup label="등록된 업로더·디자이너">
-            {accounts.filter(account => isDesignerDemoAccount(account.id)).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
-          </optgroup>
-          <optgroup label="기타 샘플 계정">
-            {accounts.filter(account => !isDesignerDemoAccount(account.id)).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
-          </optgroup>
-        </select></label>
-        <label>{selected ? "계정 기본 역할" : "기본값을 설정할 역할"}<select value={selected?.role ?? role} onChange={event => {
-          const next = event.target.value as typeof role;
-          if (selected) updateAccount({ ...selected, role: next });
-          else setRole(next);
-        }}>
-          <option value="designer">{roles.designer}</option><option value="user">{roles.user}</option>
-        </select></label>
-        {selected && <p>{selected.overrides ? "개별 권한 적용 중" : "역할 기본값 적용 중"}
-          {selected.overrides && <button type="button" className="btn" onClick={() => updateAccount({ ...selected, overrides: undefined })}>역할 기본값으로 되돌리기</button>}
-        </p>}
-        <label><input type="checkbox" checked={access.enabled}
-          onChange={event => update({ ...access, enabled: event.target.checked })}/>{selected ? "계정 활성화" : "역할 활성화"}</label>
-        <fieldset><legend>허용 기능</legend>
-          {(Object.keys(permissions) as (keyof typeof permissions)[]).map(key => <label key={key}>
-            <input type="checkbox" checked={access.rights[key]} onChange={event =>
-              update({ ...access, rights: { ...access.rights, [key]: event.target.checked } })}/>{permissions[key]}
-          </label>)}
-        </fieldset>
-        <fieldset><legend>접근 허용 본부 (미선택 시 전체)</legend>
-          {catalogOptions(catalog, "departments", "active", "").map(entry => <label key={entry.id}>
-            <input type="checkbox" checked={access.departments.includes(entry.id)} onChange={event =>
-              update({ ...access, departments: event.target.checked ? [...access.departments, entry.id] : access.departments.filter(value => value !== entry.id) })}/>{entry.label}
-          </label>)}
-        </fieldset>
-      </>)}
-      {selected && onPreviewAccount && <button type="button" className="btn"
-        disabled={draft.access !== settings.access || draft.demoAccounts !== settings.demoAccounts}
-        onClick={() => onPreviewAccount(selected.id)}>저장한 계정으로 미리 보기</button>}
-      <button className="btn" onClick={onOpenAssets}>자산 관리에서 담당자 일괄 변경</button>
+      <form className="archive-management-form archive-access-form"
+        onSubmit={event => { event.preventDefault(); save(["access", "demoAccounts"]); }}>
+        <div className="archive-access-fields">
+          <label className="archive-access-select">설정 대상<select value={accountId} onChange={event => setAccountId(event.target.value)}>
+            <option value="">역할 기본값</option>
+            <optgroup label="등록된 업로더·디자이너">
+              {accounts.filter(account => isDesignerDemoAccount(account.id)).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
+            </optgroup>
+            <optgroup label="기타 샘플 계정">
+              {accounts.filter(account => !isDesignerDemoAccount(account.id)).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
+            </optgroup>
+          </select></label>
+          <label className="archive-access-select">{selected ? "계정 기본 역할" : "기본값을 설정할 역할"}<select value={selected?.role ?? role} onChange={event => {
+            const next = event.target.value as typeof role;
+            if (selected) updateAccount({ ...selected, role: next });
+            else setRole(next);
+          }}>
+            <option value="designer">{roles.designer}</option><option value="user">{roles.user}</option>
+          </select></label>
+          <label className="archive-access-toggle">
+            <input type="checkbox" checked={access.enabled} onChange={event => update({ ...access, enabled: event.target.checked })}/>
+            <span>{selected ? "계정 활성화" : "역할 활성화"}</span>
+          </label>
+          {selected && <div className="archive-access-actions">
+            <span>{selected.overrides ? "개별 권한 적용 중" : "역할 기본값 적용 중"}</span>
+            {selected.overrides && <button type="button" className="btn" onClick={() => updateAccount({ ...selected, overrides: undefined })}>기본값으로 복원</button>}
+          </div>}
+        </div>
+        <div className="archive-access-options">
+          <fieldset><legend>허용 기능</legend>
+            {(Object.keys(permissions) as (keyof typeof permissions)[]).map(key => <label key={key}>
+              <input type="checkbox" checked={access.rights[key]} onChange={event =>
+                update({ ...access, rights: { ...access.rights, [key]: event.target.checked } })}/>{permissions[key]}
+            </label>)}
+          </fieldset>
+          <fieldset><legend>접근 허용 본부 (미선택 시 전체)</legend>
+            {catalogOptions(catalog, "departments", "active", "").map(entry => <label key={entry.id}>
+              <input type="checkbox" checked={access.departments.includes(entry.id)} onChange={event =>
+                update({ ...access, departments: event.target.checked ? [...access.departments, entry.id] : access.departments.filter(value => value !== entry.id) })}/>{entry.label}
+            </label>)}
+          </fieldset>
+        </div>
+        <div className="archive-access-actions">
+          <button type="submit" className="btn btn-primary">설정 저장</button>
+          {selected && onPreviewAccount && <button type="button" className="btn"
+            disabled={draft.access !== settings.access || draft.demoAccounts !== settings.demoAccounts}
+            onClick={() => onPreviewAccount(selected.id)}>저장한 계정으로 미리 보기</button>}
+          <button type="button" className="btn" onClick={onOpenAssets}>담당자 일괄 변경</button>
+        </div>
+      </form>
     </section>;
   }
 

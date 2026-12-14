@@ -23,7 +23,8 @@ export type AppView =
   | "naming"
   | "admin"
   | "admin-assets"
-  | "admin-settings";
+  | "admin-settings"
+  | "profile";
 export function Header({
   view,
   onNavigate,

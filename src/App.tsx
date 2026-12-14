@@ -30,11 +30,12 @@ import { JournalPost } from "./types";
 import { projectKey } from "./lib/projects";
 import { NavigationDrawer } from "./components/NavigationDrawer";
 import { BottomNav } from "./components/BottomNav";
-import { Header } from "./components/Chrome";
+import { ProfileSettings } from "./components/AccountProfile";
+import { Header, PageTitle, type AppView } from "./components/Chrome";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 
-type View = "landing" | "search" | "browse" | "journal" | "guide" | "detail" | "project" | "upload" | "prompt" | "license" | "naming" | "admin" | "admin-assets" | "admin-settings";
-const VIEWS: View[] = ["landing", "search", "browse", "journal", "guide", "detail", "project", "upload", "prompt", "license", "naming", "admin", "admin-assets", "admin-settings"];
+type View = AppView;
+const VIEWS: View[] = ["landing", "search", "browse", "journal", "guide", "detail", "project", "upload", "prompt", "license", "naming", "admin", "admin-assets", "admin-settings", "profile"];
 const isAdminView = (view: View) => view === "admin" || view === "admin-assets" || view === "admin-settings";
 
 /** 화면 위치를 주소(#)에 담는다 → 브라우저 뒤로/앞으로, 새로고침, 링크 공유가 된다 */
@@ -650,6 +651,12 @@ function ArchiveApp() {
           setCatalog(value);
         }} onBack={() => goBack({ view: "admin" })}
         onOpenAssets={() => setView("admin-assets")}/>}
+
+      {view === "profile" && <main className="page-shell account-profile-page">
+        <PageTitle title="개인정보 설정" subtitle={demo ? "샘플 프로필은 현재 브라우저 탭에 저장돼요." : "프로필 변경사항은 이 브라우저에 저장돼요."}
+          onBack={() => goBack({ view: "landing" })}/>
+        <ProfileSettings onBack={() => goBack({ view: "landing" })}/>
+      </main>}
 
       {/* Slide-out Navigation Drawer */}
       {signedIn && <NavigationDrawer
