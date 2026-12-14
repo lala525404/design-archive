@@ -79,7 +79,7 @@ function AccountForm({ busy, available, run, onLogin, onMessage }: {
     onMessage(result.message);
   });
   return <form onSubmit={event => { event.preventDefault(); if (available && !busy) void submit(); }}>
-    <fieldset className="team-account-fields" disabled={!available || busy}>
+    <fieldset className="team-account-fields" disabled={busy}>
     {mode !== "login" && <strong>{mode === "register" ? "회원가입" : "비밀번호 찾기"}</strong>}
     <label>사내 이메일<input type="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
       required maxLength={80} placeholder="name@kggroup.co.kr"
@@ -93,7 +93,7 @@ function AccountForm({ busy, available, run, onLogin, onMessage }: {
       <input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"}
         minLength={mode === "login" ? undefined : 12} maxLength={128} required
         value={password} onChange={event => setPassword(event.target.value)}/></label>}
-    <button type="submit" className="btn btn-primary" disabled={busy}>{emailOnly ? "인증 메일 보내기" :
+    <button type="submit" className="btn btn-primary" disabled={!available || busy}>{emailOnly ? "인증 메일 보내기" :
       mode === "login" ? "로그인" : mode === "register" ? "가입 완료" : "비밀번호 변경"}</button>
     </fieldset>
     <div className="handoff-tools">
