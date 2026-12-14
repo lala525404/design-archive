@@ -1,3 +1,4 @@
+import { AdminView } from "./views/AdminView";
 import { TeamAccountActions, TeamAccountProvider, TeamWorkNavigation, TeamWorkPanel, useArchiveAccess, type Work } from "./components/TeamWorkPanel";
 /**
  * @license
@@ -28,8 +29,8 @@ import { BottomNav } from "./components/BottomNav";
 import { Header } from "./components/Chrome";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 
-type View = "landing" | "search" | "browse" | "journal" | "guide" | "detail" | "project" | "upload" | "prompt" | "license" | "naming";
-const VIEWS: View[] = ["landing", "search", "browse", "journal", "guide", "detail", "project", "upload", "prompt", "license", "naming"];
+type View = "landing" | "search" | "browse" | "journal" | "guide" | "detail" | "project" | "upload" | "prompt" | "license" | "naming" | "admin";
+const VIEWS: View[] = ["landing", "search", "browse", "journal", "guide", "detail", "project", "upload", "prompt", "license", "naming", "admin"];
 
 /** 화면 위치를 주소(#)에 담는다 → 브라우저 뒤로/앞으로, 새로고침, 링크 공유가 된다 */
 interface Route {
@@ -83,7 +84,6 @@ function ArchiveApp() {
   const signedIn = !!user || demo;
   const initial = useRef(hashToRoute(window.location.hash)).current;
   const [requestedView, setViewState] = useState<View>(initial.view);
-  const view = signedIn ? requestedView : "landing";
   const [selectedProjectKey, setSelectedProjectKey] = useState(initial.key ?? "");
   // 업로드 화면을 어떤 목적으로 열었는지 (프로젝트에 파일 추가 / 특정 파일 수정본)
   const [uploadPreset, setUploadPreset] = useState<{ folder?: string; reviseId?: string }>({
@@ -95,6 +95,8 @@ function ArchiveApp() {
   const [assets, setAssets] = useState<DesignAsset[]>(INITIAL_ASSETS);
   const [fonts, setFonts] = useState<SandollFontItem[]>(INITIAL_SAN_DOLL_FONTS);
   const [userRole, setUserRole] = useState<UserRole>("designer");
+  const canOpenAdmin = demo && userRole === "admin";
+  const view = signedIn && (requestedView !== "admin" || canOpenAdmin) ? requestedView : "landing";
   const [searchQuery, setSearchQuery] = useState(initial.q ?? "");
   const toRole = (r?: string): GuideRole =>
     r === "planner" || r === "admin" ? r : "uploader";
@@ -122,6 +124,7 @@ function ArchiveApp() {
     setPosts(INITIAL_POSTS);
     setPromptAsset(INITIAL_ASSETS[0]);
     setIncomingWork(null);
+    setUserRole("designer");
   }
   const resumeSecondaryDesign = useRef(false);
   const openTeamWork = () => {
@@ -186,6 +189,7 @@ function ArchiveApp() {
   };
 
   const navigate = (r: Route, replace = false) => {
+    if (r.view === "admin" && !canOpenAdmin && signedIn) return;
     if (!signedIn && r.view !== "landing") {
       openTeamWork();
       return;
@@ -518,11 +522,15 @@ function ArchiveApp() {
         />
       )}
 
+      {canOpenAdmin && view === "admin" && <AdminView assets={assets} onBack={() => goBack({ view: "landing" })}
+        onNavigate={setView} onSelectAsset={handleSelectAsset}/>}
+
       {/* Slide-out Navigation Drawer */}
       {signedIn && <NavigationDrawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         currentRole={userRole}
+        canOpenAdmin={canOpenAdmin}
         onRoleChange={handleRoleChange}
         onNavigate={(newView) => (newView === "upload" ? openUpload() : setView(newView))}
         myUploadsCount={myUploadsCount}

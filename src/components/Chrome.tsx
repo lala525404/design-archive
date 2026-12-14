@@ -20,7 +20,8 @@ export type AppView =
   | "upload"
   | "prompt"
   | "license"
-  | "naming";
+  | "naming"
+  | "admin";
 export function Header({
   view,
   onNavigate,

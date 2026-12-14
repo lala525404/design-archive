@@ -7564,3 +7564,34 @@ button.version-line {
   color: var(--blue);
 }
 
+
+.archive-admin { padding-bottom: 84px; }
+.archive-admin-summary {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px;
+}
+.archive-admin-summary > div { padding: 16px; border: 1px solid var(--line); border-radius: 12px; }
+.archive-admin-summary svg, .archive-admin-links button svg:first-child { color: var(--blue); }
+.archive-admin-summary dt { margin-top: 8px; font-size: 13px; color: #54545c; }
+.archive-admin-summary dd { margin: 3px 0 0; font-size: clamp(19px, 3vw, 28px); font-weight: 700; }
+.archive-admin-links { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; }
+.archive-admin-links button {
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid var(--line);
+  border-radius: 9px; font-size: 13px; font-weight: 600;
+}
+.archive-admin-links button:hover, .archive-admin-recent li button:hover { background: #f5f8ff; }
+.archive-admin-recent-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.archive-admin-recent-heading h2 { font-size: 18px; font-weight: 700; }
+.archive-admin-recent ul { margin-top: 10px; border-top: 1px solid var(--line); }
+.archive-admin-recent li { border-bottom: 1px solid var(--line); }
+.archive-admin-recent li button {
+  display: flex; align-items: center; justify-content: space-between; gap: 9px; width: 100%;
+  padding: 11px 8px; text-align: left;
+}
+.archive-admin-asset { display: grid; flex: 1; min-width: 0; }
+.archive-admin-asset strong { overflow-wrap: anywhere; font-size: 14px; }
+.archive-admin-asset > span, .archive-admin-status { font-size: 12px; color: #54545c; }
+.archive-admin-status { flex: none; }
+@media (max-width: 530px) {
+  .archive-admin-summary { gap: 6px; }
+  .archive-admin-summary > div { padding: 10px 8px; }
+}

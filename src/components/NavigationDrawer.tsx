@@ -6,9 +6,10 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   currentRole: UserRole;
+  canOpenAdmin?: boolean;
   onRoleChange: (r: UserRole) => void;
   onNavigate: (
-    v: "landing" | "search" | "browse" | "journal" | "guide" | "upload" | "prompt" | "license" | "naming",
+    v: "landing" | "search" | "browse" | "journal" | "guide" | "upload" | "prompt" | "license" | "naming" | "admin",
   ) => void;
   myUploadsCount: number;
   onOpenTeamWork?: () => void;
@@ -18,6 +19,7 @@ export function NavigationDrawer({
   isOpen,
   onClose,
   currentRole,
+  canOpenAdmin = false,
   onRoleChange,
   onNavigate,
   myUploadsCount,
@@ -61,6 +63,7 @@ export function NavigationDrawer({
         <nav>
           {(
             [
+              ...(canOpenAdmin ? [["admin", "관리자 페이지"]] : []),
               ["landing", "처음으로"],
               ["search", "자산 찾기"],
               ...(currentRole !== "user" ? [["upload", "자산 등록"]] : []),
