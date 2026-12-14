@@ -1,3 +1,4 @@
+import { catalogOptions, useArchiveCatalog } from "../lib/archiveCatalog";
 import { assetSourceUrl } from "../lib/assetLinks";
 import React, { useMemo, useRef, useState } from "react";
 import {
@@ -30,9 +31,7 @@ import {
 import {
   ASSET_TYPES,
   CURRENT_DESIGNER,
-  DESIGNERS,
   DEVICE_TYPES,
-  SERVICES,
   RESOURCES,
   TOOLS,
   serviceName,
@@ -193,6 +192,9 @@ export const UploadView: React.FC<UploadViewProps> = ({
   presetFolder,
   reviseAssetId,
 }) => {
+  const catalog = useArchiveCatalog();
+  const activeDesigners = catalogOptions(catalog, "designers", "active");
+  const defaultDesigner = activeDesigners.find(entry => entry.id === CURRENT_DESIGNER)?.id ?? activeDesigners[0]?.id ?? "";
   const reviseTarget = reviseAssetId ? assets.find((a) => a.id === reviseAssetId) : undefined;
   const isRevision = Boolean(reviseTarget);
   const presetProject = presetFolder
@@ -216,7 +218,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
   const [title, setTitle] = useState("");
   const [requestNo, setRequestNo] = useState("");
   const [projectDate, setProjectDate] = useState("");
-  const [lead, setLead] = useState(CURRENT_DESIGNER);
+  const [lead, setLead] = useState(defaultDesigner);
   const [resources, setResources] = useState<string[]>([]);
   const [resourceEtc, setResourceEtc] = useState("");
   const [sourceUrlInput, setSourceUrlInput] = useState(() => reviseTarget?.sourceUrls?.join("\n") ?? "");
@@ -290,7 +292,8 @@ export const UploadView: React.FC<UploadViewProps> = ({
     const normFolder = /[\\/]$/.test(path) ? path : `${path}/`;
     // 이미 있는 프로젝트면 그 제목과 정보를 그대로 쓴다 (폴더명 대신)
     const existing = assets.find((a) => pathKey(a.filePath) === pathKey(normFolder));
-    const leadName = parsed.designer || existing?.designer || CURRENT_DESIGNER;
+    const candidateDesigner = existing?.designer || parsed.designer;
+    const leadName = isRevision || activeDesigners.some(entry => entry.id === candidateDesigner) ? candidateDesigner : defaultDesigner;
     const res = existing?.resources?.length ? existing.resources : parsed.resources;
 
     const next: Item[] = await Promise.all(
@@ -308,12 +311,13 @@ export const UploadView: React.FC<UploadViewProps> = ({
             device: reviseTarget.device,
             designer: reviseTarget.designer,
           };
-        return { key: f.key, file: f, colors, ...info };
+        return { key: f.key, file: f, colors, ...info, designer: activeDesigners.some(entry => entry.id === info.designer) ? info.designer : leadName };
       }),
     );
     await new Promise((r) => setTimeout(r, 500));
 
-    setService(existing?.service ?? parsed.service);
+    const candidateDepartment = existing?.service ?? parsed.service;
+    setService(isRevision || catalogOptions(catalog, "departments", "active").some(entry => entry.id === candidateDepartment) ? candidateDepartment : "");
     setYear(String(existing?.year ?? (parsed.year || new Date().getFullYear())));
     setTitle(existing?.project ?? parsed.project);
     setRequestNo(existing?.requestNo ?? parsed.requestNo);
@@ -420,6 +424,15 @@ export const UploadView: React.FC<UploadViewProps> = ({
     setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...p } : it)));
 
   const submit = () => {
+    if (!isRevision) {
+      const registeredDesigners = catalogOptions(catalog, "designers", "active").map(entry => entry.id);
+      const registeredDepartments = catalogOptions(catalog, "departments", "active").map(entry => entry.id);
+      if (!registeredDepartments.includes(service) || !registeredDesigners.includes(lead) ||
+          items.some(item => !registeredDesigners.includes(item.designer))) {
+        setError("등록할 수 있는 본부와 디자이너를 선택해 주세요.");
+        return;
+      }
+    }
     if (blocking.length) {
       setError(`아직 확인이 필요해요: ${blocking.map((c) => c.label.replace(/ \(.*\)/, "")).join(", ")}`);
       return;
@@ -752,10 +765,8 @@ export const UploadView: React.FC<UploadViewProps> = ({
                 서비스
                 <select value={service} disabled={isRevision} onChange={(e) => setService(e.target.value)}>
                   <option value="">선택</option>
-                  {SERVICES.map((sv) => (
-                    <option key={sv} value={sv}>
-                      {sv}
-                    </option>
+                  {catalogOptions(catalog, "departments", "active", isRevision ? service : "").map(entry => (
+                    <option key={entry.id} value={entry.id}>{entry.label}</option>
                   ))}
                 </select>
               </label>
@@ -785,8 +796,9 @@ export const UploadView: React.FC<UploadViewProps> = ({
                     setLead(next);
                   }}
                 >
-                  {DESIGNERS.map((d) => (
-                    <option key={d}>{d}</option>
+                  <option value="">선택</option>
+                  {catalogOptions(catalog, "designers", "active", isRevision ? lead : "").map(entry => (
+                    <option key={entry.id} value={entry.id}>{entry.label}</option>
                   ))}
                 </select>
               </label>
@@ -927,8 +939,9 @@ export const UploadView: React.FC<UploadViewProps> = ({
                           aria-label="디자이너"
                           onChange={(e) => patch(it.key, { designer: e.target.value })}
                         >
-                          {DESIGNERS.map((d) => (
-                            <option key={d}>{d}</option>
+                          <option value="">선택</option>
+                          {catalogOptions(catalog, "designers", "active", isRevision ? it.designer : "").map(entry => (
+                            <option key={entry.id} value={entry.id}>{entry.label}</option>
                           ))}
                         </select>
                       </div>

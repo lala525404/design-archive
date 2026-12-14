@@ -22,7 +22,8 @@ export type AppView =
   | "license"
   | "naming"
   | "admin"
-  | "admin-assets";
+  | "admin-assets"
+  | "admin-settings";
 export function Header({
   view,
   onNavigate,

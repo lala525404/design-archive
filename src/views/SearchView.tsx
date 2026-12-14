@@ -1,3 +1,4 @@
+import { catalogLabel, catalogOptions, useArchiveCatalog } from "../lib/archiveCatalog";
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import {
   Search,
@@ -18,11 +19,7 @@ import { SearchBox, PageTitle, Status } from "../components/Chrome";
 import { getVersions } from "../lib/versions";
 import { groupProjects, projectKey, typeSummary } from "../lib/projects";
 import {
-  ASSET_TYPES,
-  DESIGNERS,
   RESOURCES,
-  SERVICES,
-  TOOLS,
   serviceName,
 } from "../lib/taxonomy";
 import { DesignThumbnail } from "../components/DesignThumbnail";
@@ -73,6 +70,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
   onSelectProject,
   initialUnit = "project",
 }) => {
+  const catalog = useArchiveCatalog();
   const [unit, setUnit] = useState<"project" | "file">(initialUnit);
   const [inputVal, setInputVal] = useState(searchQuery);
   useEffect(() => setInputVal(searchQuery), [searchQuery]);
@@ -95,13 +93,21 @@ export const SearchView: React.FC<SearchViewProps> = ({
 
   // Distinct options
   // 필터 항목은 회사 분류 기준으로 고정 (데이터에 없어도 보여준다)
-  const allTypes = ASSET_TYPES;
+  const allTypes = catalogOptions(catalog, "types", "filter").map(entry => entry.id as DesignAsset["type"]);
   const allYears = useMemo(
     () => Array.from(new Set(assets.map((a) => a.year))).sort((a, b) => b - a),
     [assets],
   );
-  const allTools = TOOLS;
-  const allDesigners = DESIGNERS;
+  const allTools = catalogOptions(catalog, "tools", "filter").map(entry => entry.id);
+  const allDesigners = catalogOptions(catalog, "designers", "filter").map(entry => entry.id);
+  const allDepartments = catalogOptions(catalog, "departments", "filter").map(entry => entry.id);
+  useEffect(() => {
+    setSelectedTypes(values => values.filter(value => allTypes.includes(value as DesignAsset["type"])));
+    setSelectedPackage(values => values.filter(value => allTypes.includes(value as DesignAsset["type"])));
+    setSelectedTools(values => values.filter(value => allTools.includes(value)));
+    setSelectedDesigners(values => values.filter(value => allDesigners.includes(value)));
+    setSelectedServices(values => values.filter(value => allDepartments.includes(value)));
+  }, [catalog]);
   const countBy = (pick: (a: DesignAsset) => string | string[] | number) => {
     const map = new Map<string, number>();
     assets.forEach((a) => {
@@ -153,7 +159,9 @@ export const SearchView: React.FC<SearchViewProps> = ({
             asset.course,
             asset.project,
             asset.service,
-            serviceName(asset.service),
+            catalogLabel(catalog, "departments", asset.service),
+            catalogLabel(catalog, "designers", asset.designer),
+            ...asset.tools.map(tool => catalogLabel(catalog, "tools", tool)),
             asset.device ?? "",
             asset.requestNo ?? "",
             asset.projectDate ?? "",
@@ -249,6 +257,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
       });
   }, [
     assets,
+    catalog,
     searchQuery,
     selectedTypes,
     selectedServices,
@@ -445,12 +454,12 @@ export const SearchView: React.FC<SearchViewProps> = ({
         >
           <div className="filter-grid">
             {filterGroup(
-              "서비스 (NAS 분류)",
-              [...SERVICES],
+              "본부",
+              allDepartments,
               selectedServices,
               setSelectedServices,
               countBy((a) => a.service),
-              (v) => v.replace("_", ". "),
+              (v) => catalogLabel(catalog, "departments", v),
               true,
             )}
             {filterGroup(
@@ -466,6 +475,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               selectedDesigners,
               setSelectedDesigners,
               countBy((a) => a.designer),
+              (v) => catalogLabel(catalog, "designers", v),
             )}
             {filterGroup(
               "사용 도구",
@@ -473,6 +483,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
               selectedTools,
               setSelectedTools,
               countBy((a) => a.tools),
+              (v) => catalogLabel(catalog, "tools", v),
             )}
             {filterGroup(
               "프로젝트 구성 (모두 포함)",
@@ -807,4 +818,5 @@ export const SearchView: React.FC<SearchViewProps> = ({
     </main>
   );
 };
+
 

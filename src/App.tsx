@@ -1,3 +1,5 @@
+import { ArchiveCatalogContext, createArchiveCatalog } from "./lib/archiveCatalog";
+import { AdminSettingsView } from "./views/AdminSettingsView";
 import { AdminAssetsView } from "./views/AdminAssetsView";
 import { AdminView } from "./views/AdminView";
 import { TeamAccountActions, TeamAccountProvider, TeamWorkNavigation, TeamWorkPanel, useArchiveAccess, type Work } from "./components/TeamWorkPanel";
@@ -30,9 +32,9 @@ import { BottomNav } from "./components/BottomNav";
 import { Header } from "./components/Chrome";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 
-type View = "landing" | "search" | "browse" | "journal" | "guide" | "detail" | "project" | "upload" | "prompt" | "license" | "naming" | "admin" | "admin-assets";
-const VIEWS: View[] = ["landing", "search", "browse", "journal", "guide", "detail", "project", "upload", "prompt", "license", "naming", "admin", "admin-assets"];
-const isAdminView = (view: View) => view === "admin" || view === "admin-assets";
+type View = "landing" | "search" | "browse" | "journal" | "guide" | "detail" | "project" | "upload" | "prompt" | "license" | "naming" | "admin" | "admin-assets" | "admin-settings";
+const VIEWS: View[] = ["landing", "search", "browse", "journal", "guide", "detail", "project", "upload", "prompt", "license", "naming", "admin", "admin-assets", "admin-settings"];
+const isAdminView = (view: View) => view === "admin" || view === "admin-assets" || view === "admin-settings";
 
 /** 화면 위치를 주소(#)에 담는다 → 브라우저 뒤로/앞으로, 새로고침, 링크 공유가 된다 */
 interface Route {
@@ -95,6 +97,7 @@ function ArchiveApp() {
 
   // Application state
   const [assets, setAssets] = useState<DesignAsset[]>(INITIAL_ASSETS);
+  const [catalog, setCatalog] = useState(createArchiveCatalog);
   const [fonts, setFonts] = useState<SandollFontItem[]>(INITIAL_SAN_DOLL_FONTS);
   const [userRole, setUserRole] = useState<UserRole>("designer");
   const canOpenAdmin = demo && userRole === "admin";
@@ -122,6 +125,7 @@ function ArchiveApp() {
   if (usingDemo !== demo) {
     setUsingDemo(demo);
     setAssets(INITIAL_ASSETS);
+    setCatalog(createArchiveCatalog());
     setFonts(INITIAL_SAN_DOLL_FONTS);
     setPosts(INITIAL_POSTS);
     setPromptAsset(INITIAL_ASSETS[0]);
@@ -317,7 +321,7 @@ function ArchiveApp() {
   };
 
   const handleUpdateAsset = (updated: DesignAsset) => {
-    setAssets(assets.map((a) => (a.id === updated.id ? updated : a)));
+    setAssets(current => current.map(a => a.id === updated.id ? updated : a));
     showToast("수정 내용을 저장했어요.");
   };
 
@@ -337,6 +341,7 @@ function ArchiveApp() {
   const myUploadsCount = assets.filter((a) => a.designer === CURRENT_DESIGNER).length;
 
   return (
+    <ArchiveCatalogContext.Provider value={catalog}>
     <TeamWorkNavigation.Provider value={{ incoming: incomingWork, open: openTeamWorkItem }}>
     <TeamWorkPanel launchRequest={openTeamWorkRequest}/>
     <div
@@ -528,8 +533,14 @@ function ArchiveApp() {
         onNavigate={setView} onSelectAsset={handleSelectAsset}/>}
 
       {canOpenAdmin && <div hidden={view !== "admin-assets"}>
-        <AdminAssetsView assets={assets} onBack={() => goBack({ view: "admin" })} onSelectAsset={handleSelectAsset}/>
+        <AdminAssetsView assets={assets} onBack={() => goBack({ view: "admin" })} onSelectAsset={handleSelectAsset}
+          onEditAsset={updated => { if (canOpenAdmin) handleUpdateAsset(updated); }}
+          onSettings={() => setView("admin-settings")}/>
       </div>}
+
+      {canOpenAdmin && view === "admin-settings" && <AdminSettingsView assets={assets} catalog={catalog}
+        onChange={value => { if (canOpenAdmin) setCatalog(value); }} onBack={() => goBack({ view: "admin" })}
+        onOpenAssets={() => setView("admin-assets")}/>}
 
       {/* Slide-out Navigation Drawer */}
       {signedIn && <NavigationDrawer
@@ -557,6 +568,7 @@ function ArchiveApp() {
       </div>}
     </div>
     </TeamWorkNavigation.Provider>
+    </ArchiveCatalogContext.Provider>
   );
 }
 

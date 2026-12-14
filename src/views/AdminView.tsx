@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { ArrowUpRight, FileCheck2, Files, FolderOpen, Tags } from "lucide-react";
+import { ArrowUpRight, FileCheck2, Files, FolderOpen, Settings2, Tags } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { groupProjects } from "../lib/projects";
 import type { DesignAsset } from "../types";
@@ -7,7 +7,7 @@ import type { DesignAsset } from "../types";
 type Props = {
   assets: DesignAsset[];
   onBack: () => void;
-  onNavigate: (view: "admin-assets" | "license" | "naming") => void;
+  onNavigate: (view: "admin-assets" | "admin-settings" | "license" | "naming") => void;
   onSelectAsset: (id: string) => void;
 };
 
@@ -30,6 +30,7 @@ export function AdminView({ assets, onBack, onNavigate, onSelectAsset }: Props) 
       <div><FileCheck2 size={18} aria-hidden="true"/><dt>라이선스 확인 필요</dt><dd>{needsReview}건</dd></div>
     </dl>
     <section className="archive-admin-links" aria-label="관리 도구">
+      <button type="button" onClick={() => onNavigate("admin-settings")}><Settings2 size={18} aria-hidden="true"/> 관리 설정 <ArrowUpRight size={16} aria-hidden="true"/></button>
       <button type="button" onClick={() => onNavigate("admin-assets")}><Files size={18} aria-hidden="true"/> 자산 관리 <ArrowUpRight size={16} aria-hidden="true"/></button>
       <button type="button" onClick={() => onNavigate("license")}><FileCheck2 size={18} aria-hidden="true"/> 라이선스 확인 <ArrowUpRight size={16} aria-hidden="true"/></button>
       <button type="button" onClick={() => onNavigate("naming")}><Tags size={18} aria-hidden="true"/> 네이밍 규칙 <ArrowUpRight size={16} aria-hidden="true"/></button>

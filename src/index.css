@@ -7652,3 +7652,25 @@ button.version-line {
 .archive-sheet-scroll.is-resized :is(.archive-sheet-project, .archive-sheet-path) { min-width: 0; max-width: none; }
 .archive-sheet-scroll.is-resized td { overflow-wrap: anywhere; }
 .archive-sheet-scroll.is-resized .archive-sheet-thumb { max-width: 100%; }
+
+.archive-settings { margin-top: 24px; }
+.archive-settings .archive-admin-links { margin-bottom: 8px; }
+.archive-settings .archive-admin-links button[aria-pressed="true"] { color: #164d96; border-color: #b7c9e7; background: #eef4ff; }
+.archive-settings-note, .archive-settings-capacity p { font-size: 13px; color: #54545c; }
+.archive-settings-capacity p { margin: 8px 0; }
+.archive-settings-form { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.archive-settings-form label { display: grid; gap: 4px; min-width: 0; flex: 1 1 220px; font-size: 12px; font-weight: 600; }
+.archive-settings-form input { min-height: 36px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; }
+.archive-settings-list { border-top: 1px solid var(--line); margin-top: 12px; }
+.archive-settings-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.archive-settings-list strong { flex: 1 1 110px; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.archive-settings-list label { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.archive-settings .btn { min-height: 36px; padding: 5px 10px; font-size: 12px; }
+.archive-sheet-edit { margin-top: 4px; color: #164d96; font-size: 11px; text-decoration: underline; }
+.archive-asset-edit { width: min(600px, calc(100vw - 32px)); }
+.archive-edit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.archive-edit-tools { display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 7px; }
+.archive-edit-tools legend { padding-inline: 5px; font-size: 12px; font-weight: 600; }
+.archive-asset-edit .archive-edit-tools label { display: inline-flex; align-items: center; gap: 4px; }
+.archive-asset-edit .archive-edit-tools input { width: 16px; min-width: 16px; padding: 0; }
+@media(max-width: 430px) { .archive-edit-grid { grid-template-columns: 1fr; } }
