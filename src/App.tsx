@@ -1,4 +1,4 @@
-import { TeamAccountProvider } from "./components/TeamWorkPanel";
+import { TeamAccountProvider, TeamWorkNavigation, TeamWorkPanel, type Work } from "./components/TeamWorkPanel";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -104,6 +104,7 @@ export default function App() {
   const [openDesignRequest, setOpenDesignRequest] = useState(0);
   const [openCourseRequest, setOpenCourseRequest] = useState(0);
   const [openTeamWorkRequest, setOpenTeamWorkRequest] = useState(0);
+  const [incomingWork, setIncomingWork] = useState<Work | null>(null);
   const [openToolDesignRequest, setOpenToolDesignRequest] = useState(0);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [sampleJob, setSampleJob] = useState<SampleJob>({ status: "idle", startedAt: 0, progress: 0 });
@@ -194,8 +195,9 @@ export default function App() {
   }, [view, selectedAssetId, selectedProjectKey, folderPath.join("/"), postId]);
 
   const setView = (v: View) => navigate({ view: v });
-  const openTeamWork = () => {
-    setOpenTeamWorkRequest(value => value + 1);
+  const openTeamWork = () => setOpenTeamWorkRequest(value => value + 1);
+  const openTeamWorkItem = (work: Work) => {
+    setIncomingWork({ ...work });
     if (view !== "prompt") setView("prompt");
   };
 
@@ -281,6 +283,8 @@ export default function App() {
 
   return (
     <TeamAccountProvider>
+    <TeamWorkNavigation.Provider value={{ incoming: incomingWork, open: openTeamWorkItem }}>
+    <TeamWorkPanel launchRequest={openTeamWorkRequest}/>
     <div
       className={`app-shell ${view === "landing" ? "is-landing" : ""} min-h-screen bg-white text-[#1d1d1f] font-sans antialiased`}
     >
@@ -442,7 +446,6 @@ export default function App() {
           openJobRequest={openJobRequest}
           openDesignRequest={openDesignRequest}
           openCourseRequest={openCourseRequest}
-          openTeamWorkRequest={openTeamWorkRequest}
           openToolDesignRequest={openToolDesignRequest}
         />
       </div>
@@ -488,6 +491,7 @@ export default function App() {
         <button type="button" className="sample-job-link" onClick={() => { setSampleNotice(false); if (view !== "prompt") setView("prompt"); setOpenJobRequest(value => value + 1); }}>{sampleJob.status === "running" ? `샘플 체험 중 · ${sampleJob.progress}/${SAMPLE_PAGE_COUNT}` : "샘플 교안 확인하기"}</button>
       </div>}
     </div>
+    </TeamWorkNavigation.Provider>
     </TeamAccountProvider>
   );
 }

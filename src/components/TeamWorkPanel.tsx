@@ -3,7 +3,7 @@ import { FolderSearch, Save } from "lucide-react";
 
 type Kind = "course" | "design";
 type Member = { id: string; name: string; role: "planner" | "designer" | "developer" | "pending" };
-type Work = { number: string; kind: Kind; owner: string; assignee: string | null; revision: number; notes: string; snapshot: unknown };
+export type Work = { number: string; kind: Kind; owner: string; assignee: string | null; revision: number; notes: string; snapshot: unknown };
 type Session = { user: Member | null; designers: Member[] };
 const teamRoleLabel: Record<Member["role"], string> = {
   planner: "기획자", designer: "디자이너", developer: "개발자", pending: "역할 지정 대기",
@@ -30,7 +30,7 @@ export function TeamAccountLabel({ signedOutLabel }: { signedOutLabel: string })
   return <>{user ? `${user.name} · ${teamRoleLabel[user.role]}` : signedOutLabel}</>;
 }
 
-export const TeamWorkNavigation = createContext<{ incoming: Work | null; launchRequest?: number; open: (work: Work) => void } | null>(null);
+export const TeamWorkNavigation = createContext<{ incoming: Work | null; open: (work: Work) => void } | null>(null);
 
 async function teamRequest<T>(data?: object, query = "") {
   const response = await fetch("/api/team-work" + query, {
@@ -108,10 +108,13 @@ function AccountForm({ busy, available, run, onLogin, onMessage }: {
   </form>;
 }
 
-export function TeamWorkPanel<T>({ kind, takeSnapshot, restoreSnapshot, enterEditor, initialNotes, disabled }: {
+type EditorWorkPanel<T> = {
   kind: Kind; takeSnapshot: () => T; restoreSnapshot: (snapshot: T) => void;
-  enterEditor: () => void; initialNotes: string; disabled: boolean;
-}) {
+  enterEditor: () => void; initialNotes: string; disabled: boolean; launchRequest?: never;
+};
+
+export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; launchRequest: number }) {
+  const editor = props.kind ? props : null;
   const navigation = useContext(TeamWorkNavigation);
   const dialog = useRef<HTMLDialogElement>(null);
   const account = useContext(TeamAccount);
@@ -128,8 +131,9 @@ export function TeamWorkPanel<T>({ kind, takeSnapshot, restoreSnapshot, enterEdi
   const dialogTitle = useId();
   const lastOpened = useRef<Work | null>(null);
   const openWork = (item: Work) => {
-    restoreSnapshot(item.snapshot as T);
-    enterEditor();
+    if (!editor) return;
+    editor.restoreSnapshot(item.snapshot as T);
+    editor.enterEditor();
     setWork(item);
     setFound(null);
     setAssignee("");
@@ -139,10 +143,10 @@ export function TeamWorkPanel<T>({ kind, takeSnapshot, restoreSnapshot, enterEdi
   };
   const incoming = navigation?.incoming;
   useEffect(() => {
-    if (!incoming || incoming.kind !== kind || lastOpened.current === incoming || disabled) return;
+    if (!incoming || !editor || incoming.kind !== editor.kind || lastOpened.current === incoming || editor.disabled) return;
     lastOpened.current = incoming;
     openWork(incoming);
-  }, [incoming, kind, disabled]);
+  }, [incoming, editor?.kind, editor?.disabled]);
 
   const run = async (operation: () => Promise<void>) => {
     setBusy(true);
@@ -159,30 +163,31 @@ export function TeamWorkPanel<T>({ kind, takeSnapshot, restoreSnapshot, enterEdi
     const panel = dialog.current;
     if (!panel || panel.open) return;
     panel.showModal();
-    if (!notes) setNotes(initialNotes);
+    setFound(null);
+    if (editor && !notes) setNotes(editor.initialNotes);
     void refreshSession();
   };
   const lastLaunch = useRef(0);
-  const launchRequest = navigation?.launchRequest;
+  const launchRequest = props.launchRequest;
   useEffect(() => {
-    if (kind !== "course" || !launchRequest || lastLaunch.current === launchRequest) return;
+    if (!launchRequest || lastLaunch.current === launchRequest) return;
     lastLaunch.current = launchRequest;
     launchDialog();
-  }, [kind, launchRequest]);
+  }, [launchRequest]);
   const save = (action: "save" | "assign") => run(async () => {
-    if (disabled) return;
+    if (!editor || editor.disabled) return;
     const saved = await teamRequest<{ work: Work }>({
-      action, kind, number: work?.number, revision: work?.revision,
-      assignee, notes, snapshot: takeSnapshot(),
+      action, kind: editor.kind, number: work?.number, revision: work?.revision,
+      assignee, notes, snapshot: editor.takeSnapshot(),
     });
     setWork(saved.work);
     setMessage(action === "assign" ? `${saved.work.number} 담당 지정을 저장했어요.` : `${saved.work.number} 편집본을 저장했어요.`);
   });
-  const canSave = !!session?.user && session.user.role !== "pending" && (!work || (work.assignee ?? work.owner) === session.user.id);
-  const canAssign = !!work && work.owner === session?.user?.id && !work.assignee;
+  const canSave = !!editor && !!session?.user && session.user.role !== "pending" && (!work || (work.assignee ?? work.owner) === session.user.id);
+  const canAssign = !!editor && !!work && work.owner === session?.user?.id && !work.assignee;
 
   return <>
-    <button type="button" className="btn" onClick={launchDialog}><FolderSearch size={16}/> {work?.number ?? "팀 작업 저장·검색"}</button>
+    {editor && <button type="button" className="btn" onClick={launchDialog}><FolderSearch size={16}/> {work?.number ?? "팀 작업 저장·검색"}</button>}
     <dialog ref={dialog} className="team-work-dialog" aria-labelledby={dialogTitle} onCancel={event => { if (busy) event.preventDefault(); }}>
       <div className="handoff-heading"><h2 id={dialogTitle}>{session?.user ? "팀 작업 저장·검색" : "개인 로그인 · 작업 검색"}</h2><button type="button" className="btn" disabled={busy} onClick={() => dialog.current?.close()}>닫기</button></div>
       {!session?.user && <AccountForm busy={busy} available={!!session} run={run} onLogin={setSession} onMessage={setMessage}/>}
@@ -200,17 +205,17 @@ export function TeamWorkPanel<T>({ kind, takeSnapshot, restoreSnapshot, enterEdi
           <label>작업번호<input required value={query} onChange={event => { setQuery(event.target.value); setFound(null); }} placeholder="교안-2026-0001" maxLength={24}/></label>
           <button className="btn" type="submit" disabled={busy || !query.trim()}>작업번호 검색</button>
         </form>}
-        {found && <button type="button" className="btn btn-primary" disabled={busy || disabled} onClick={() => {
+        {found && <button type="button" className="btn btn-primary" disabled={busy || editor?.disabled} onClick={() => {
           if (!window.confirm("저장하지 않은 편집 내용이 있다면 먼저 저장해 주세요. 검색한 작업을 열까요?")) return;
           if (navigation) { dialog.current?.close(); navigation.open(found); }
-          else if (found.kind === kind) openWork(found);
+          else if (found.kind === editor?.kind) openWork(found);
         }}>{found.number} 편집본 열기</button>}
         {work && <div><strong>{work.number} · 개정 {work.revision}</strong>{work.notes && <p className="team-work-notes">{work.notes}</p>}</div>}
-        {canSave && <button className="btn btn-primary" type="button" disabled={busy || disabled} onClick={() => void save("save")}><Save size={16}/> {work ? "편집본 저장" : "첫 저장 · 작업번호 발급"}</button>}
+        {canSave && <button className="btn btn-primary" type="button" disabled={busy || editor?.disabled} onClick={() => void save("save")}><Save size={16}/> {work ? "편집본 저장" : "첫 저장 · 작업번호 발급"}</button>}
         {canAssign && <form onSubmit={event => { event.preventDefault(); void save("assign"); }}>
           <label>담당 디자이너<select required value={assignee} onChange={event => setAssignee(event.target.value)}><option value="">선택해 주세요</option>{session.designers.map(member => <option key={member.id} value={member.id}>{member.name}</option>)}</select></label>
           <label>요청 내용<textarea required rows={3} maxLength={3000} value={notes} onChange={event => setNotes(event.target.value)}/></label>
-          <button className="btn" type="submit" disabled={busy || disabled || !assignee || !notes.trim()}>담당 지정 · 요청 저장</button>
+          <button className="btn" type="submit" disabled={busy || editor?.disabled || !assignee || !notes.trim()}>담당 지정 · 요청 저장</button>
         </form>}
       </>}
       <p role="status">{busy ? "처리 중…" : message}</p>

@@ -33,7 +33,6 @@ interface PromptStudioViewProps {
   openJobRequest?: number;
   openDesignRequest?: number;
   openCourseRequest?: number;
-  openTeamWorkRequest?: number;
   openToolDesignRequest?: number;
 }
 
@@ -439,21 +438,20 @@ const ImagePromptView: React.FC<PromptStudioViewProps> = ({
 
 export const PromptStudioView: React.FC<PromptStudioViewProps> = (props) => {
   const [mode, setMode] = useState<"course" | "prompt">("course");
-  const [incoming, setIncoming] = useState<NonNullable<React.ContextType<typeof TeamWorkNavigation>>["incoming"]>(null);
+  const incoming = React.useContext(TeamWorkNavigation)?.incoming;
   useEffect(() => { if (props.openJobRequest) setMode("course"); }, [props.openJobRequest]);
   useEffect(() => { if (props.openDesignRequest) setMode("prompt"); }, [props.openDesignRequest]);
   useEffect(() => { if (props.openCourseRequest) setMode("course"); }, [props.openCourseRequest]);
   useEffect(() => { if (props.openToolDesignRequest) setMode("prompt"); }, [props.openToolDesignRequest]);
-  useEffect(() => { if (props.openTeamWorkRequest) setMode("course"); }, [props.openTeamWorkRequest]);
-  const launchRequest = props.visible !== false && mode === "course" ? props.openTeamWorkRequest : undefined;
-  return <TeamWorkNavigation.Provider value={{ incoming, launchRequest, open: work => { setIncoming({...work}); setMode(work.kind === "course" ? "course" : "prompt"); } }}>
+  useEffect(() => { if (incoming) setMode(incoming.kind === "course" ? "course" : "prompt"); }, [incoming]);
+  return <>
     <div className="creation-tabs" role="tablist" aria-label="제작 도구">
       <button type="button" role="tab" aria-selected={mode === "course"} onClick={() => setMode("course")}>교안 만들기</button>
       <button type="button" role="tab" aria-selected={mode === "prompt"} onClick={() => setMode("prompt")}>2차 디자인 만들기</button>
     </div>
     <div hidden={mode !== "course"}><CourseStudioView onBack={props.onBack} allAssets={props.allAssets} sampleJob={props.sampleJob} onStartSample={props.onStartSample} onResetSample={props.onResetSample} visible={props.visible !== false && mode === "course"} onCourseVisibilityChange={props.onCourseVisibilityChange} openJobRequest={props.openJobRequest} /></div>
     <div hidden={mode !== "prompt"}><DesignMakerView allAssets={props.allAssets} onBack={props.onBack} requestedReferenceId={props.initialAsset?.id} openDesignRequest={props.openDesignRequest} visible={props.visible !== false && mode === "prompt"}/><details className="maker-legacy"><summary>기존 프롬프트 도구 열기</summary>{mode === "prompt" && <ImagePromptView {...props} />}</details></div>
-  </TeamWorkNavigation.Provider>;
+  </>;
 };
 
 
