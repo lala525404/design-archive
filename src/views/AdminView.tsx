@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { ArrowUpRight, FileCheck2, Files, FolderOpen, Settings2, Tags } from "lucide-react";
+import { WeeklyAssetChart } from "../components/WeeklyAssetChart";
 import { PageTitle } from "../components/Chrome";
 import { licenseReview } from "../lib/archiveManagement";
 import { groupProjects } from "../lib/projects";
@@ -29,7 +30,7 @@ export function AdminView({ assets, onBack, onNavigate, onSelectAsset, reminderD
     <PageTitle title="관리자 페이지" subtitle="샘플 자산의 등록 현황을 확인하고 관리 화면으로 이동하세요." onBack={onBack}/>
     <dl className="archive-admin-summary" aria-label="아카이브 현황">
       <div><FolderOpen size={18} aria-hidden="true"/><dt>프로젝트</dt><dd>{projects}건</dd></div>
-      <div><Files size={18} aria-hidden="true"/><dt>등록 자산</dt><dd>{assets.length}건</dd></div>
+      <div><Files size={18} aria-hidden="true"/><dt>등록 자산</dt><dd>{assets.length}건<WeeklyAssetChart assets={assets}/></dd></div>
       <div><FileCheck2 size={18} aria-hidden="true"/><dt>라이선스 확인 필요</dt><dd>{needsReview}건</dd></div>
     </dl>
     <section className="archive-admin-links" aria-label="관리 도구">

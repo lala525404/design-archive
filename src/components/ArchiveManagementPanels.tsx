@@ -164,20 +164,54 @@ export function ArchiveManagementPanels({ panel, assets, settings, audit, onSett
     </section>;
   }
 
-  const byDepartment = new Map<string, { bytes: number; missing: number }>();
+  const byDepartment = new Map<string, { bytes: number; recorded: number; missing: number }>();
   for (const asset of assets) {
-    const group = byDepartment.get(asset.service) ?? { bytes: 0, missing: 0 };
+    const group = byDepartment.get(asset.service) ?? { bytes: 0, recorded: 0, missing: 0 };
     const bytes = recordedBytes(asset.fileSize);
     group.bytes += bytes ?? 0;
     if (bytes === null) group.missing++;
+    else group.recorded++;
     byDepartment.set(asset.service, group);
   }
-  const bytes = [...byDepartment.values()].reduce((sum, value) => sum + value.bytes, 0);
+  const departments = [...byDepartment].map(([id, total]) => ({
+    id, label: catalogLabel(catalog, "departments", id) || "미분류", ...total,
+  })).sort((a, b) => b.bytes - a.bytes || a.label.localeCompare(b.label, "ko"));
+  const bytes = departments.reduce((sum, value) => sum + value.bytes, 0);
+  const missing = departments.reduce((sum, value) => sum + value.missing, 0);
+  const largest = departments[0]?.bytes || 1;
   const usage = settings.storageLimitGB ? bytes / (settings.storageLimitGB * 1024 ** 3) * 100 : null;
   const pathIssues = assets.filter(asset => !asset.filePath.trim() || (settings.expectedPath && !asset.filePath.startsWith(settings.expectedPath)));
   return <section className="archive-management-panel">
     <h2>저장소</h2>
     <p>등록 정보에 기록된 용량을 집계해요. NAS 실제 용량과 파일 존재 여부는 연결 후 확인할 수 있어요.</p>
+    <div className="archive-storage-overview">
+      <div className="archive-storage-total">
+        <div><span>기록 용량 합계</span><strong>{capacityLabel(bytes)}</strong></div>
+        <span>용량 미기록 {missing}개</span>
+      </div>
+      {usage !== null ? <>
+        <div className="archive-storage-meter-label"><span>설정 용량 {settings.storageLimitGB.toLocaleString("ko-KR")} GB</span>
+          <strong>기준 대비 {usage.toFixed(1)}%</strong></div>
+        <div className="archive-storage-track" aria-hidden="true">
+          <div className={usage >= settings.storageWarningPercent ? "archive-storage-fill is-warning" : "archive-storage-fill"}
+            style={{ width: `${Math.min(100, usage)}%` }}/>
+          <span className="archive-storage-threshold" style={{ left: `${settings.storageWarningPercent}%` }}/>
+        </div>
+        <p>경고 기준 {settings.storageWarningPercent}%{usage >= settings.storageWarningPercent && " · 기준에 도달했어요."}</p>
+      </> : <p>용량 기준을 설정하면 기준 대비 사용량이 표시돼요.</p>}
+    </div>
+    <figure className="archive-storage-chart">
+      <figcaption>본부별 기록 용량</figcaption>
+      {departments.length ? <ul aria-label="본부별 기록 용량 비교">
+        {departments.map(({ id, label, recorded, bytes, missing }) => <li key={id}>
+          <strong>{label}</strong>
+          <div className="archive-storage-track" aria-hidden="true">
+            <div className="archive-storage-fill" style={{ width: `${bytes / largest * 100}%` }}/>
+          </div>
+          <span>{recorded ? capacityLabel(bytes) : `미기록 ${missing}개`}{recorded > 0 && missing > 0 && <small> · 미기록 {missing}개</small>}</span>
+        </li>)}
+      </ul> : <p>등록된 자산이 없어요.</p>}
+    </figure>
     {form(["storageLimitGB", "storageWarningPercent", "expectedPath"], <>
       <label>용량 기준 (GB, 0은 미설정)<input required type="number" min="0" max="10000000" value={draft.storageLimitGB}
         onChange={event => change("storageLimitGB", Number(event.target.value))}/></label>
@@ -185,11 +219,6 @@ export function ArchiveManagementPanels({ panel, assets, settings, audit, onSett
         onChange={event => change("storageWarningPercent", Number(event.target.value))}/></label>
       <label>저장 경로 시작값<input maxLength={500} value={draft.expectedPath} onChange={event => change("expectedPath", event.target.value)} placeholder="/2026/"/></label>
     </>)}
-    <p>기록 용량 합계 <strong>{capacityLabel(bytes)}</strong>{usage !== null && ` · 기준 대비 ${usage.toFixed(1)}%`}</p>
-    {usage !== null && usage >= settings.storageWarningPercent && <p role="alert">기록 용량이 경고 기준에 도달했어요.</p>}
-    <ul className="archive-settings-list">{[...byDepartment].map(([department, total]) => <li key={department}>
-      <strong>{catalogLabel(catalog, "departments", department)}</strong><span>{capacityLabel(total.bytes)} · 미기록 {total.missing}개</span>
-    </li>)}</ul>
     <h3>저장 경로 확인 필요 {pathIssues.length}개</h3>
     <ul className="archive-settings-list">{pathIssues.map(asset => <li key={asset.id}><strong>{asset.title} · {asset.id}</strong>
       <span>{asset.filePath || "경로 미기록"}</span><button className="btn" onClick={() => setEditor(asset.id)}>정보 수정</button>
