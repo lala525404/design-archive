@@ -1,3 +1,4 @@
+import { catalogOptions, useArchiveCatalog } from "../lib/archiveCatalog";
 import React, { useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -39,6 +40,7 @@ interface Props {
   onUpdateAssets?: (list: DesignAsset[], message: string) => void;
   onOpenFolder?: (a: DesignAsset) => void;
   canUpload?: boolean;
+  canEdit?: boolean;
 }
 
 /** 프로젝트(패키지) 한 개: 정보 수정, 버전 흐름, 유형별 파일 */
@@ -52,6 +54,7 @@ export function ProjectView({
   onUpdateAssets,
   onOpenFolder,
   canUpload = true,
+  canEdit = canUpload,
 }: Props) {
   const project = useMemo(
     () => groupProjects(assets.filter((a) => projectKey(a) === key))[0],
@@ -81,7 +84,7 @@ export function ProjectView({
     );
 
   const folderPath = project.files[0].filePath;
-  const sections = ASSET_TYPES.map((t) => ({
+  const sections = [...new Set([...ASSET_TYPES, ...project.files.map(file => file.type)])].map((t) => ({
     type: t,
     files: project.files.filter((f) => f.type === t),
   })).filter((s) => s.files.length);
@@ -162,7 +165,7 @@ export function ProjectView({
             {copied ? <Check size={16} /> : <FolderOpen size={16} />}
             {copied ? "복사 완료" : "NAS 폴더 경로 복사"}
           </button>
-          {canUpload && (
+          {canEdit && (
             <>
               <button
                 className={`btn ${showVersions ? "selected" : ""}`}
@@ -177,13 +180,13 @@ export function ProjectView({
                 <Pencil size={16} />
                 정보 수정
               </button>
-              {onAddFiles && (
-                <button className="btn btn-primary" onClick={() => onAddFiles(folderPath)}>
-                  <Plus size={16} />
-                  파일 추가
-                </button>
-              )}
             </>
+          )}
+          {canUpload && onAddFiles && (
+            <button className="btn btn-primary" onClick={() => onAddFiles(folderPath)}>
+              <Plus size={16} />
+              파일 추가
+            </button>
           )}
         </div>
         {project.license !== "verified" && (
@@ -196,7 +199,7 @@ export function ProjectView({
         )}
       </header>
 
-      {editing && (
+      {canEdit && editing && (
         <ProjectEditor
           files={project.files}
           packageTypes={packageTypes}
@@ -246,7 +249,7 @@ export function ProjectView({
                   asset={f}
                   open={openId === f.id}
                   onToggle={(next) => setOpenId(next ? f.id : null)}
-                  canEdit={canUpload}
+                  canEdit={canEdit}
                   onOpen={() => onSelectAsset(f.id)}
                   onRevise={() => onReviseFile?.(f.id, folderPath)}
                   onRollback={(updated, message) => onUpdateAssets?.([updated], message)}
@@ -292,7 +295,7 @@ export function ProjectView({
                         {copiedId === f.id ? <Check size={14} /> : <Copy size={14} />}
                         <span>{copiedId === f.id ? "복사됨" : "경로 복사"}</span>
                       </button>
-                      {canUpload && onReviseFile && (
+                      {canUpload && canEdit && onReviseFile && (
                         <button
                           type="button"
                           className="is-primary"
@@ -347,6 +350,7 @@ function ProjectEditor({
   onSave: (list: DesignAsset[]) => void;
   onCancel: () => void;
 }) {
+  const catalog = useArchiveCatalog();
   const first = files[0];
   const [title, setTitle] = useState(first.project);
   const [service, setService] = useState(first.service);
@@ -434,7 +438,7 @@ function ProjectEditor({
         </label>
       )}
       <div className="pkg-contents-chips">
-        {ASSET_TYPES.map((t) => {
+        {[...new Set([...catalogOptions(catalog, "types", "active").map(entry => entry.id), ...packageTypes, ...fileTypes])].map(t => {
           const locked = fileTypes.has(t);
           const on = locked || pkg.includes(t);
           return (
@@ -648,3 +652,4 @@ function VersionRow({
     </article>
   );
 }
+

@@ -1,3 +1,4 @@
+import { catalogOptions, useArchiveCatalog } from "../lib/archiveCatalog";
 import React, { useState } from "react";
 import {
   ArrowLeft,
@@ -14,7 +15,7 @@ import { AssetType, DesignAsset, UserRole } from "../types";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { Disclosure, Status } from "../components/Chrome";
 import { assetAtVersion, getVersions } from "../lib/versions";
-import { ASSET_TYPES, DEVICE_TYPES, serviceName, resourceLabels } from "../lib/taxonomy";
+import { DEVICE_TYPES, serviceName, resourceLabels } from "../lib/taxonomy";
 import { projectKey } from "../lib/projects";
 interface Props {
   asset: DesignAsset;
@@ -41,6 +42,7 @@ export function DetailView({
   onOpenProject,
   onOpenFolder,
 }: Props) {
+  const catalog = useArchiveCatalog();
   const [copied, setCopied] = useState(false),
     [message, setMessage] = useState(""),
     [editing, setEditing] = useState(false);
@@ -278,8 +280,8 @@ export function DetailView({
                     value={kind.type}
                     onChange={(e) => setKind({ ...kind, type: e.target.value as AssetType })}
                   >
-                    {ASSET_TYPES.map((t) => (
-                      <option key={t}>{t}</option>
+                    {catalogOptions(catalog, "types", "active", kind.type).map(({ id, label }) => (
+                      <option key={id} value={id}>{label}</option>
                     ))}
                   </select>
                   {DEVICE_TYPES.includes(kind.type) && (
@@ -455,4 +457,5 @@ export function DetailView({
     </main>
   );
 }
+
 

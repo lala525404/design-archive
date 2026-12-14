@@ -1,5 +1,5 @@
-import { canRestoreEntry, createManagementSettings, licenseReview, type AssetChange, type AuditEntry, type ManagementSettings } from "./lib/archiveManagement";
-import { ArchiveCatalogContext, createArchiveCatalog } from "./lib/archiveCatalog";
+import { accountAccess, canRestoreEntry, createManagementSettings, licenseReview, type AssetChange, type AuditEntry, type ManagementSettings } from "./lib/archiveManagement";
+import { addArchiveType, ArchiveCatalogContext, createArchiveCatalog } from "./lib/archiveCatalog";
 import { AdminSettingsView } from "./views/AdminSettingsView";
 import { AdminAssetsView } from "./views/AdminAssetsView";
 import { AdminView } from "./views/AdminView";
@@ -104,15 +104,17 @@ function ArchiveApp() {
   const [catalog, setCatalog] = useState(createArchiveCatalog);
   const [fonts, setFonts] = useState<SandollFontItem[]>(INITIAL_SAN_DOLL_FONTS);
   const [userRole, setUserRole] = useState<UserRole>("designer");
-  const canOpenAdmin = demo && userRole === "admin";
-  const access = demo ? management.access[userRole] : null;
+  const [previewAccountId, setPreviewAccountId] = useState("");
+  const previewAccount = demo ? management.demoAccounts.find(account => account.id === previewAccountId) : undefined;
+  const canOpenAdmin = demo && userRole === "admin" && !previewAccount;
+  const access = demo ? accountAccess(management, userRole, previewAccount) : null;
   const canUpload = access ? access.enabled && access.rights.view && access.rights.upload : userRole !== "user";
   const canEdit = access ? access.enabled && access.rights.view && access.rights.edit : userRole !== "user";
   const canReadDepartment = (id: string) => !access || !access.departments.length || access.departments.includes(id);
   const assets = !access ? storedAssets : storedAssets.filter(asset => access.enabled && access.rights.view && canReadDepartment(asset.service));
   const canReuse = (asset: DesignAsset) => !demo || !management.restrictExpired || licenseReview(asset, management.reminderDays) !== "expired";
   const reusableAssets = assets.filter(canReuse);
-  const view = signedIn && (!isAdminView(requestedView) || canOpenAdmin) && (requestedView !== "upload" || canUpload)
+  const view = signedIn && (!isAdminView(requestedView) || canOpenAdmin) && (requestedView !== "upload" || (canUpload && (!uploadPreset.reviseId || canEdit)))
     ? requestedView : "landing";
   const [searchQuery, setSearchQuery] = useState(initial.q ?? "");
   const toRole = (r?: string): GuideRole =>
@@ -144,6 +146,7 @@ function ArchiveApp() {
     setPromptAsset(INITIAL_ASSETS[0]);
     setIncomingWork(null);
     setUserRole("designer");
+    setPreviewAccountId("");
   }
   const resumeSecondaryDesign = useRef(false);
   const openTeamWork = () => {
@@ -275,7 +278,7 @@ function ArchiveApp() {
   };
 
   const openUpload = (preset: { folder?: string; reviseId?: string } = {}) => {
-    if (signedIn && !canUpload) return;
+    if (signedIn && (!canUpload || (preset.reviseId && !canEdit))) return;
     navigate({ view: "upload", folder: preset.folder, revise: preset.reviseId });
   };
 
@@ -315,7 +318,7 @@ function ArchiveApp() {
     setView("prompt");
   };
 
-  const actor = user?.name ?? (canOpenAdmin ? "샘플 관리자" : userRole === "designer" ? "샘플 디자이너" : "샘플 이용자");
+  const actor = user?.name ?? previewAccount?.name ?? (canOpenAdmin ? "샘플 관리자" : userRole === "designer" ? "샘플 디자이너" : "샘플 이용자");
   const auditEntry = (label: string) => ({ id: crypto.randomUUID(), at: Date.now(), actor, label });
   const modifyAssets = (label: string, updates: DesignAsset[], additions: DesignAsset[] = [], removed: string[] = []) => {
     const record = auditEntry(label);
@@ -352,7 +355,7 @@ function ArchiveApp() {
   };
 
   const handleUploadSubmit = ({ added, updated, project }: UploadResult) => {
-    if (!canUpload || [...added, ...updated].some(asset => !canReadDepartment(asset.service))) {
+    if (!canUpload || (!canEdit && updated.length) || [...added, ...updated].some(asset => !canReadDepartment(asset.service))) {
       showToast("이 본부에 자산을 등록할 수 없어요.");
       return;
     }
@@ -383,6 +386,7 @@ function ArchiveApp() {
   };
 
   const handleRoleChange = (role: UserRole) => {
+    setPreviewAccountId("");
     setUserRole(role);
     const roleLabels = {
       user: "일반 사용자",
@@ -456,6 +460,7 @@ function ArchiveApp() {
           onUpdateAssets={handleUpdateAssets}
           onOpenFolder={(a) => openFolder(folderPathOf(a))}
           canUpload={canUpload}
+          canEdit={canEdit}
         />
       )}
 
@@ -492,7 +497,7 @@ function ArchiveApp() {
           assets={assets}
           postId={postId}
           me={CURRENT_DESIGNER}
-          canWrite={userRole !== "user"}
+          canWrite={canEdit}
           onOpen={(id) => navigate({ view: "journal", id })}
           onBack={() => goBack({ view: "journal" })}
           onSave={(post) => {
@@ -551,6 +556,7 @@ function ArchiveApp() {
           presetFolder={uploadPreset.folder}
           reviseAssetId={uploadPreset.reviseId}
           onBack={() => goBack({ view: "landing" })}
+          canEdit={canEdit}
           management={demo ? management : undefined}
           allowedDepartments={access?.departments}
           onSubmit={handleUploadSubmit}
@@ -621,6 +627,22 @@ function ArchiveApp() {
           showToast("설정을 저장했어요.");
         }}
         onRestore={restoreAssets} onEditAsset={handleUpdateAsset}
+        onPreviewAccount={id => {
+          const account = management.demoAccounts.find(item => item.id === id);
+          if (!canOpenAdmin || !account) return;
+          setView("landing");
+          setPreviewAccountId(id);
+          setUserRole(account.role);
+          showToast(`${account.name} 계정으로 미리 보는 중이에요.`);
+        }}
+        onAddType={name => {
+          if (!canOpenAdmin) return null;
+          const next = addArchiveType(catalog, name);
+          if (!next) return null;
+          recordSettings("작업 유형 추가", catalog, next);
+          setCatalog(next);
+          return next.types[next.types.length - 1].id;
+        }}
         onChange={value => {
           if (!canOpenAdmin) return;
           recordSettings("등록·필터 목록 수정", catalog, value);
@@ -633,6 +655,8 @@ function ArchiveApp() {
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         currentRole={userRole}
+        canUpload={canUpload}
+        previewName={previewAccount?.name}
         canOpenAdmin={canOpenAdmin}
         onRoleChange={handleRoleChange}
         onNavigate={(newView) => (newView === "upload" ? openUpload() : setView(newView))}
@@ -646,7 +670,7 @@ function ArchiveApp() {
         currentView={view}
         onNavigate={(newView) => (newView === "upload" ? openUpload() : setView(newView))}
         onOpenMenu={openMenu}
-        userRole={userRole}
+        userRole={canUpload ? "designer" : "user"}
       />}
       {signedIn && showSampleJobIndicator(sampleCourseVisible, sampleJob.status) && <div className="sample-job-floating">
         {sampleNotice && sampleJob.status === "complete" && <div className="sample-job-notice" role="status"><button type="button" className="sample-job-close" aria-label="샘플 알림 닫기" onClick={() => setSampleNotice(false)}>×</button><strong>샘플 교안이 준비됐어요</strong><span>미리 준비한 {SAMPLE_PAGE_COUNT}장 예시를 확인해 보세요.</span></div>}

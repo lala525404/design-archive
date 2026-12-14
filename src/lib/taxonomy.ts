@@ -29,6 +29,7 @@ export const ASSET_TYPES: AssetType[] = [
   "편집",
   "썸네일",
   "PPT",
+  "기타",
 ];
 
 /** PC/MO 버전이 따로 나오는 작업 유형 */
@@ -65,6 +66,7 @@ export const TYPE_CODES: Record<string, AssetType> = {
   편집: "편집",
   썸네일: "썸네일",
   PPT: "PPT",
+  기타: "기타",
   ppt: "PPT",
 };
 export const typeCode = (type: AssetType) =>

@@ -17,7 +17,7 @@ type Props = {
 const statuses: Record<DesignAsset["licenseStatus"], string> = {
   verified: "확인 완료", needs_review: "검토 필요", restricted: "사용 제한", expired: "만료",
 };
-const exampleSizes: Record<DesignAsset["type"], string> = {
+const exampleSizes: Partial<Record<DesignAsset["type"], string>> = {
   상세페이지: "12.8 MB", 풀페이지: "8.4 MB", 배너: "2.6 MB", 팝업: "1.9 MB",
   카드뉴스: "5.2 MB", 포스터: "14.6 MB", 편집: "21.4 MB", 썸네일: "0.9 MB", PPT: "16.2 MB",
 };

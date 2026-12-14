@@ -2,7 +2,6 @@ import React, { useEffect, useId, useRef, useState } from "react";
 import type { DesignAsset } from "../types";
 import { catalogLabel, catalogOptions, recordedBytes, useArchiveCatalog } from "../lib/archiveCatalog";
 import { assetSourceUrl } from "../lib/assetLinks";
-import { ASSET_TYPES } from "../lib/taxonomy";
 
 export function AdminAssetEdit({ asset, onSave, onClose }: {
   asset: DesignAsset; onSave: (asset: DesignAsset) => void; onClose: () => void;
@@ -47,7 +46,7 @@ export function AdminAssetEdit({ asset, onSave, onClose }: {
           {catalogOptions(catalog, "designers", "active", draft.designer).map(entry => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
         </select></label>
         <label>작업 유형<select value={draft.type} onChange={event => change("type", event.target.value as DesignAsset["type"])}>
-          {ASSET_TYPES.map(type => <option key={type}>{type}</option>)}
+          {catalogOptions(catalog, "types", "active", draft.type).map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select></label>
         <label>등록일<input type="date" value={draft.uploadDate} onChange={event => change("uploadDate", event.target.value)}/></label>
         <label>라이선스 상태<select value={draft.licenseStatus} onChange={event => change("licenseStatus", event.target.value as DesignAsset["licenseStatus"])}>

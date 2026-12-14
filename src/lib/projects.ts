@@ -67,8 +67,10 @@ export function groupProjects(files: DesignAsset[]): ProjectSummary[] {
 
 /** 상세 → 풀페이지 → 배너 … 순서, 같은 유형이면 PC 먼저 */
 export function sortFiles(files: DesignAsset[]) {
-  const order = (a: DesignAsset) =>
-    ASSET_TYPES.indexOf(a.type) * 10 + (a.device === "MO" ? 1 : 0);
+  const order = (a: DesignAsset) => {
+    const typeIndex = ASSET_TYPES.indexOf(a.type);
+    return (typeIndex < 0 ? ASSET_TYPES.length : typeIndex) * 10 + (a.device === "MO" ? 1 : 0);
+  };
   return [...files].sort((a, b) => order(a) - order(b) || a.title.localeCompare(b.title, "ko"));
 }
 
@@ -79,7 +81,7 @@ export function typeSummary(files: DesignAsset[]): string[] {
     if (!byType.has(a.type)) byType.set(a.type, []);
     byType.get(a.type)!.push(a);
   });
-  return ASSET_TYPES.filter((t) => byType.has(t)).map((t) => {
+  return [...new Set([...ASSET_TYPES, ...byType.keys()])].filter(t => byType.has(t)).map(t => {
     const list = byType.get(t)!;
     const code = typeCode(t);
     if (DEVICE_TYPES.includes(t)) {
@@ -90,3 +92,4 @@ export function typeSummary(files: DesignAsset[]): string[] {
     return list.length > 1 ? `${code} ${list.length}` : code;
   });
 }
+

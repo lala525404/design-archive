@@ -114,15 +114,18 @@ export interface FileInfo {
   issues: string[];
 }
 
-export function parseDeliverable(fileName: string): FileInfo {
+export function parseDeliverable(fileName: string, customTypes: readonly AssetType[] = []): FileInfo {
   const tokens = stripExt(fileName).split("_").map((t) => t.trim());
   const issues: string[] = [];
   const version = (tokens.find((t) => /^v\d+$/i.test(t)) ?? "").toLowerCase();
 
   // 새 규칙: ID_유형-세부(_PC|MO)_vNN
   if (/^\d{5,6}$/.test(tokens[0] ?? "") && tokens.length >= 3 && version) {
+    const customType = customTypes
+      .filter(type => tokens[1] === type || tokens[1].startsWith(type + "-"))
+      .sort((a, b) => b.length - a.length)[0];
     const [code, ...rest] = tokens[1].split("-");
-    const type = TYPE_CODES[code] ?? "";
+    const type = customType ?? (Object.hasOwn(TYPE_CODES, code) ? TYPE_CODES[code] : "");
     const deviceToken = tokens.find((t) => /^(PC|MO)$/i.test(t));
     const device = deviceToken
       ? (deviceToken.toUpperCase() as "PC" | "MO")
@@ -133,7 +136,7 @@ export function parseDeliverable(fileName: string): FileInfo {
     return {
       id: tokens[0],
       type,
-      label: rest.join("-"),
+      label: customType ? tokens[1].slice(customType.length + 1) : rest.join("-"),
       device: type && DEVICE_TYPES.includes(type) ? device : undefined,
       version,
       followsRule: issues.length === 0,
@@ -190,3 +193,4 @@ export function buildDeliverableName(f: {
 /** YYMMDD → 2026 */
 export const yearFromDate = (date: string) =>
   /^\d{6}$/.test(date) ? `20${date.slice(0, 2)}` : "";
+

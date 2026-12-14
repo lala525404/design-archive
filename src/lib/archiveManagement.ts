@@ -14,15 +14,26 @@ export const permissions = {
   upload: "등록",
   edit: "수정",
 } as const;
-export type DemoAccess = Record<UserRole, {
+export type AccessPolicy = {
   enabled: boolean;
   departments: string[];
   rights: Record<keyof typeof permissions, boolean>;
-}>;
+};
+export type DemoAccess = Record<UserRole, AccessPolicy>;
+export type DemoAccount = {
+  id: string;
+  name: string;
+  role: Exclude<UserRole, "admin">;
+  overrides?: AccessPolicy;
+};
 
 export function createManagementSettings() {
   return {
     registration: {} as Partial<Record<AssetType, RegistrationField[]>>,
+    demoAccounts: [
+      { id: "demo-designer", name: "샘플 디자이너", role: "designer" },
+      { id: "demo-planner", name: "샘플 기획자", role: "user" },
+    ] as DemoAccount[],
     filenamePattern: "",
     reminderDays: 30,
     reminderRecipient: "",
@@ -40,6 +51,10 @@ export function createManagementSettings() {
 }
 export type ManagementSettings = ReturnType<typeof createManagementSettings>;
 
+export function accountAccess(settings: ManagementSettings, role: UserRole, account?: DemoAccount) {
+  return account?.overrides ?? settings.access[account?.role ?? role];
+}
+
 const koreaDate = (timestamp: number) => new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
 }).format(timestamp);
@@ -52,7 +67,8 @@ export function licenseReview(asset: DesignAsset, days: number, now = Date.now()
 }
 
 export function registrationIssues(asset: DesignAsset, settings: ManagementSettings) {
-  const missing = (settings.registration[asset.type] ?? []).filter(field => {
+  const fields = Object.hasOwn(settings.registration, asset.type) ? settings.registration[asset.type] : undefined;
+  const missing = (fields ?? []).filter(field => {
     if (field === "externalProof") return asset.resources?.includes("기타") &&
       (!asset.resourceEtc?.trim() || !asset.licenseProofs?.length);
     if (field === "tools") return !asset.tools.length;

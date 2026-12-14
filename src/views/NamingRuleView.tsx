@@ -1,3 +1,4 @@
+import { catalogOptions, useArchiveCatalog } from "../lib/archiveCatalog";
 import React, { useMemo, useState } from "react";
 import { Check, CircleCheck, Copy, TriangleAlert } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
@@ -52,6 +53,8 @@ function useCopy() {
 
 export const NamingRuleView: React.FC<NamingRuleViewProps> = ({ onBack }) => {
   const { copied, copy } = useCopy();
+  const catalog = useArchiveCatalog();
+  const types = useMemo(() => catalogOptions(catalog, "types", "active").map(entry => entry.id), [catalog]);
 
   // 폴더 이름 만들기
   const [date, setDate] = useState(today());
@@ -92,7 +95,7 @@ export const NamingRuleView: React.FC<NamingRuleViewProps> = ({ onBack }) => {
         .map((line) => {
           const isFile = /\.[a-z0-9]{2,5}$/i.test(line);
           if (isFile) {
-            const f = parseDeliverable(line);
+            const f = parseDeliverable(line, types.filter(type => !ASSET_TYPES.includes(type)));
             return {
               line,
               kind: "파일",
@@ -126,7 +129,7 @@ export const NamingRuleView: React.FC<NamingRuleViewProps> = ({ onBack }) => {
                 : "",
           };
         }),
-    [checkText],
+    [checkText, types],
   );
 
   return (
@@ -213,7 +216,7 @@ export const NamingRuleView: React.FC<NamingRuleViewProps> = ({ onBack }) => {
           <ul className="rule-notes">
             <li>요청번호가 없으면 맨 앞에 오픈일(YYMMDD)을 써요</li>
             <li>
-              유형: {ASSET_TYPES.map(typeCode).join(" · ")}
+              유형: {types.map(typeCode).join(" · ")}
             </li>
             <li>같은 유형이 여러 개면 - 뒤에 구분: 배너-메인, 배너-김기영</li>
             <li>PC/MO는 상세·풀페이지·배너·팝업만, 수정본은 v02, v03…</li>
@@ -224,7 +227,7 @@ export const NamingRuleView: React.FC<NamingRuleViewProps> = ({ onBack }) => {
               <label>
                 유형
                 <select value={type} onChange={(e) => setType(e.target.value as AssetType)}>
-                  {ASSET_TYPES.map((t) => (
+                  {types.map((t) => (
                     <option key={t} value={t}>
                       {typeCode(t)}
                     </option>
@@ -301,3 +304,4 @@ export const NamingRuleView: React.FC<NamingRuleViewProps> = ({ onBack }) => {
     </main>
   );
 };
+

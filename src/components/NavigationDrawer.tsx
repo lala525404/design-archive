@@ -7,6 +7,8 @@ interface Props {
   onClose: () => void;
   currentRole: UserRole;
   canOpenAdmin?: boolean;
+  canUpload?: boolean;
+  previewName?: string;
   onRoleChange: (r: UserRole) => void;
   onNavigate: (
     v: "landing" | "search" | "browse" | "journal" | "guide" | "upload" | "prompt" | "license" | "naming" | "admin",
@@ -20,6 +22,8 @@ export function NavigationDrawer({
   onClose,
   currentRole,
   canOpenAdmin = false,
+  canUpload = currentRole !== "user",
+  previewName,
   onRoleChange,
   onNavigate,
   myUploadsCount,
@@ -66,7 +70,7 @@ export function NavigationDrawer({
               ...(canOpenAdmin ? [["admin", "관리자 페이지"]] : []),
               ["landing", "처음으로"],
               ["search", "자산 찾기"],
-              ...(currentRole !== "user" ? [["upload", "자산 등록"]] : []),
+              ...(canUpload ? [["upload", "자산 등록"]] : []),
               ["browse", "폴더로 보기"],
               ["journal", "디자인 저널"],
               ["license", "라이선스 확인"],
@@ -97,12 +101,13 @@ export function NavigationDrawer({
             잠그기
           </a>
           <details>
-            <summary>체험용 사용자 모드</summary>
+            <summary>{previewName ? `${previewName} 권한 체험 중` : "체험용 사용자 모드"}</summary>
             <select
               aria-label="샘플 사용자 권한"
-              value={currentRole}
+              value={previewName ? "preview" : currentRole}
               onChange={(e) => onRoleChange(e.target.value as UserRole)}
             >
+              {previewName && <option value="preview" disabled>{previewName} 미리 보기</option>}
               <option value="user">일반 사용자</option>
               <option value="designer">디자이너</option>
               <option value="admin">관리자</option>

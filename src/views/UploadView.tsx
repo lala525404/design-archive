@@ -50,6 +50,7 @@ interface UploadViewProps {
   assets?: DesignAsset[];
   onBack: () => void;
   allowedDepartments?: string[];
+  canEdit?: boolean;
   management?: ManagementSettings;
   onSubmit: (result: UploadResult) => void;
   /** 프로젝트 화면의 "파일 추가": 이 프로젝트 폴더에 추가 */
@@ -68,10 +69,11 @@ interface PickedFile {
 }
 
 /** 아카이브에 올릴 결과물만 받는다. 원본(PSD·AI 등)과 시스템 파일은 건너뛴다 */
+const deliverableExtensions = ["png", "jpg", "jpeg", "gif", "webp", "svg", "pdf", "ppt", "pptx", "key", "docx", "xlsx", "csv", "txt", "mp4", "mov", "webm"];
 const isDeliverable = (name: string) =>
   !/^\./.test(name) &&
   !/^(thumbs\.db|desktop\.ini)$/i.test(name) &&
-  /\.(png|jpe?g|gif|webp|svg|pdf|pptx?|key)$/i.test(name);
+  deliverableExtensions.includes(/\.([^.]+)$/.exec(name)?.[1].toLowerCase() ?? "");
 
 /** 드래그한 폴더를 끝까지 열어 파일 목록을 만든다 */
 async function readEntry(entry: any, prefix = ""): Promise<{ file: File; path: string }[]> {
@@ -128,8 +130,9 @@ function readFileName(
   lead: string,
   resources: string[],
   relPath = "",
+  customTypes: readonly AssetType[] = [],
 ) {
-  const info = parseDeliverable(name);
+  const info = parseDeliverable(name, customTypes);
   // 파일명으로 모르면 하위 폴더 이름(배너/, MO/ 등)으로 보충
   const folders = relPath.split("/").slice(0, -1).join("/");
   if (!info.type && folders) {
@@ -192,13 +195,17 @@ export const UploadView: React.FC<UploadViewProps> = ({
   assets = [],
   onBack,
   allowedDepartments,
+  canEdit = true,
   management,
   onSubmit,
   presetFolder,
   reviseAssetId,
 }) => {
   const catalog = useArchiveCatalog();
+  const typeOptions = catalogOptions(catalog, "types", "active");
+  const activeTypes = typeOptions.map(entry => entry.id);
   const activeDesigners = catalogOptions(catalog, "designers", "active");
+  const canRegisterDepartment = (id: string) => !allowedDepartments?.length || allowedDepartments.includes(id);
   const defaultDesigner = activeDesigners.find(entry => entry.id === CURRENT_DESIGNER)?.id ?? activeDesigners[0]?.id ?? "";
   const reviseTarget = reviseAssetId ? assets.find((a) => a.id === reviseAssetId) : undefined;
   const isRevision = Boolean(reviseTarget);
@@ -257,7 +264,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
       relPath: path && path.includes("/") ? path.split("/").slice(1).join("/") : undefined,
     }));
     setFiles((prev) => (isRevision ? next : [...prev, ...next]));
-    setError(keep.length ? "" : "올릴 수 있는 결과물(이미지·PDF·PPT)이 없어요.");
+    setError(keep.length ? "" : "올릴 수 있는 이미지, 문서 또는 동영상 파일이 없어요.");
   };
 
   const onDrop = async (e: React.DragEvent) => {
@@ -303,7 +310,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
 
     const next: Item[] = await Promise.all(
       picked.map(async (f) => {
-        const info = readFileName(f.name, existing?.project ?? parsed.project, leadName, res, f.relPath);
+        const info = readFileName(f.name, existing?.project ?? parsed.project, leadName, res, f.relPath, activeTypes.filter(type => !ASSET_TYPES.includes(type)));
         const colors = f.url ? await readImageColors(f.url).catch(() => []) : [];
         if (reviseTarget)
           return {
@@ -322,7 +329,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
     await new Promise((r) => setTimeout(r, 500));
 
     const candidateDepartment = existing?.service ?? parsed.service;
-    setService(isRevision || catalogOptions(catalog, "departments", "active").some(entry => entry.id === candidateDepartment) ? candidateDepartment : "");
+    setService(isRevision || catalogOptions(catalog, "departments", "active").some(entry => entry.id === candidateDepartment && canRegisterDepartment(entry.id)) ? candidateDepartment : "");
     setYear(String(existing?.year ?? (parsed.year || new Date().getFullYear())));
     setTitle(existing?.project ?? parsed.project);
     setRequestNo(existing?.requestNo ?? parsed.requestNo);
@@ -335,8 +342,10 @@ export const UploadView: React.FC<UploadViewProps> = ({
       Array.from(new Set(next.map((it) => it.type).filter(Boolean))) as AssetType[],
     );
     setFolder(normFolder);
-    const order = (it: Item) =>
-      (it.type ? ASSET_TYPES.indexOf(it.type) : 99) * 10 + (it.device === "MO" ? 1 : 0);
+    const order = (it: Item) => {
+      const index = activeTypes.indexOf(it.type);
+      return (index < 0 ? activeTypes.length : index) * 10 + (it.device === "MO" ? 1 : 0);
+    };
     setItems([...next].sort((a, b) => order(a) - order(b)));
     setChangeReason("");
     setChangeNote("");
@@ -429,7 +438,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
     setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...p } : it)));
 
   const submit = () => {
-    if (allowedDepartments?.length && !allowedDepartments.includes(service)) {
+    if (!canRegisterDepartment(service)) {
       setError("등록 권한이 있는 본부를 선택해 주세요.");
       return;
     }
@@ -442,8 +451,16 @@ export const UploadView: React.FC<UploadViewProps> = ({
         return;
       }
     }
+    if (!isRevision && items.some(item => item.type && !activeTypes.includes(item.type))) {
+      setError("등록 목록에 있는 작업 유형을 선택해 주세요.");
+      return;
+    }
     if (blocking.length) {
       setError(`아직 확인이 필요해요: ${blocking.map((c) => c.label.replace(/ \(.*\)/, "")).join(", ")}`);
+      return;
+    }
+    if (!canEdit && matches.some(item => item.existing)) {
+      setError("이미 등록된 자산의 수정본을 올리려면 수정 권한이 필요해요.");
       return;
     }
     const urlLines = sourceUrlInput.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
@@ -540,7 +557,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
       }
     }
     // 같은 프로젝트의 다른 파일들도 프로젝트 정보(제목·구성 등)를 맞춘다
-    existingInProject.forEach((a) => {
+    if (canEdit) existingInProject.forEach((a) => {
       if (!updated.some((u) => u.id === a.id)) updated.push({ ...a, ...projectFields });
     });
     onSubmit({ added, updated, project: title.trim() });
@@ -595,7 +612,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
               ref={fileInput}
               type="file"
               multiple={!isRevision}
-              accept="image/*,.pdf,.ppt,.pptx"
+              accept={deliverableExtensions.map(ext => "." + ext).join(",")}
               hidden
               onChange={(e) => {
                 addFiles(Array.from(e.target.files ?? []).map((file) => ({ file })));
@@ -659,7 +676,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
                 <span>
                   {isRevision
                     ? "파일 이름이 달라도 이 작업의 새 버전으로 붙어요."
-                    : "폴더째 올리면 안의 상세·배너·팝업·PPT를 모두 읽어요. 하나만 올려도 돼요."}
+                    : "폴더째 올리면 이미지, 문서, 동영상 결과물을 찾아요."}
                 </span>
                 <div className="dropzone-actions">
                   {!isRevision && (
@@ -783,7 +800,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
                 서비스
                 <select value={service} disabled={isRevision} onChange={(e) => setService(e.target.value)}>
                   <option value="">선택</option>
-                  {catalogOptions(catalog, "departments", "active", isRevision ? service : "").map(entry => (
+                  {catalogOptions(catalog, "departments", "active", isRevision ? service : "").filter(entry => canRegisterDepartment(entry.id)).map(entry => (
                     <option key={entry.id} value={entry.id}>{entry.label}</option>
                   ))}
                 </select>
@@ -841,7 +858,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
                 <span className="review-hint">파일 이름으로 체크했어요. 함께 만든 게 더 있으면 체크하세요.</span>
               </header>
               <div className="pkg-contents-chips">
-                {ASSET_TYPES.map((t) => {
+                {typeOptions.map(({ id: t, label }) => {
                   const n = typeCounts[t] ?? 0;
                   const on = checkedTypes.includes(t);
                   return (
@@ -854,7 +871,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
                           setPackageTypes(on ? packageTypes.filter((x) => x !== t) : [...packageTypes, t])
                         }
                       />
-                      {t}
+                      {label}
                       {n > 0 && <em>{n}</em>}
                     </label>
                   );
@@ -931,8 +948,8 @@ export const UploadView: React.FC<UploadViewProps> = ({
                           }}
                         >
                           <option value="">유형 선택</option>
-                          {ASSET_TYPES.map((t) => (
-                            <option key={t}>{t}</option>
+                          {catalogOptions(catalog, "types", "active", it.type).map(({ id, label }) => (
+                            <option key={id} value={id}>{label}</option>
                           ))}
                         </select>
                         {it.type && DEVICE_TYPES.includes(it.type) && (

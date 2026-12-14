@@ -2,16 +2,8 @@ export type UserRole = 'user' | 'designer' | 'admin';
 
 export type LicenseStatus = 'verified' | 'needs_review' | 'restricted' | 'expired';
 
-export type AssetType =
-  | '상세페이지'
-  | '풀페이지'
-  | '배너'
-  | '팝업'
-  | '카드뉴스'
-  | '포스터'
-  | '편집'
-  | '썸네일'
-  | 'PPT';
+/** Work type from the archive catalog, including custom types. */
+export type AssetType = string;
 
 export type ChangeReason =
   | '최초 제작'
