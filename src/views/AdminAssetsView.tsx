@@ -2,13 +2,16 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, Search } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
+import { licenseReview } from "../lib/archiveManagement";
 import { assetSourceUrl } from "../lib/assetLinks";
 import { catalogLabel, catalogOptions, useArchiveCatalog } from "../lib/archiveCatalog";
+import { AdminBulkEdit } from "../components/AdminBulkEdit";
 import { AdminAssetEdit } from "../components/AdminAssetEdit";
 import type { DesignAsset } from "../types";
 
 type Props = {
   assets: DesignAsset[]; onBack: () => void; onSelectAsset: (id: string) => void;
+  onBulkEdit?: (assets: DesignAsset[]) => void; onTrash?: (ids: string[]) => void;
   onEditAsset?: (asset: DesignAsset) => void; onSettings?: () => void;
 };
 const statuses: Record<DesignAsset["licenseStatus"], string> = {
@@ -30,8 +33,9 @@ const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase()
 const registrationYear = (asset: DesignAsset) => /^\d{4}(?=\D|$)/.exec(asset.uploadDate)?.[0] || (asset.year ? String(asset.year) : "미분류");
 const unique = (values: string[]) => [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
 
-export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, onSettings }: Props) {
+export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, onSettings, onBulkEdit, onTrash }: Props) {
   const catalog = useArchiveCatalog();
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [editingId, setEditingId] = useState("");
   const editing = editingId ? assets.find(asset => asset.id === editingId) : undefined;
   const isAvailable = (group: "departments" | "designers" | "types" | "tools", id: string) => {
@@ -106,27 +110,29 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
       const size = recordedSize || exampleSizes[asset.type];
       const exampleSize = !recordedSize && !!size;
       const links = [...new Set((asset.sourceUrls ?? []).map(assetSourceUrl).filter((url): url is string => !!url))];
+      const status = licenseReview(asset, 0) === "expired" ? "expired" : asset.licenseStatus;
       const text = normalize([
         asset.id, asset.requestNo, department, asset.service, asset.project, asset.title, asset.fileName, asset.designer, catalogLabel(catalog, "designers", asset.designer),
-        asset.uploadDate, year, asset.type, ...asset.tools, ...displayedTools, statuses[asset.licenseStatus], asset.filePath,
+        asset.uploadDate, year, asset.type, ...asset.tools, ...displayedTools, statuses[status], asset.licenseOwner, asset.licenseExpiresOn, asset.filePath,
         size, ...links,
       ].filter(Boolean).join(" "));
-      return { asset, department, year, links, text, size, exampleSize, displayedTools };
+      return { asset, department, year, links, text, size, exampleSize, displayedTools, status };
     }),
   }), [assets, catalog]);
   const terms = normalize(query.trim()).split(/\s+/).filter(Boolean);
-  const rows = records.filter(({ asset, year: assetYear, text }) =>
+  const rows = records.filter(({ asset, year: assetYear, text, status }) =>
     terms.every(term => text.includes(term)) && (!onlySelected || selected.has(asset.id)) &&
     (!department || !departments.includes(department) || department === asset.service) && (!year || year === assetYear) &&
     (!designer || !designers.includes(designer) || designer === asset.designer) &&
     (!type || !types.includes(type) || asset.type === type) && (!tool || !tools.includes(tool) || asset.tools.includes(tool)) &&
-    (!license || (license === "check" ? asset.licenseStatus !== "verified" : asset.licenseStatus === license)))
+    (!license || (license === "check" ? status !== "verified" : status === license)))
     .sort((a, b) => order === "project"
       ? a.asset.project.localeCompare(b.asset.project, "ko") || a.asset.fileName.localeCompare(b.asset.fileName, "ko")
       : (order === "newest" ? -1 : 1) * a.asset.uploadDate.localeCompare(b.asset.uploadDate) ||
         a.asset.id.localeCompare(b.asset.id, "ko", { numeric: true }));
 
-  const selectedCount = records.filter(({ asset }) => selected.has(asset.id)).length;
+  const selectedAssets = assets.filter(asset => selected.has(asset.id));
+  const selectedCount = selectedAssets.length;
   const visibleSelectedCount = rows.filter(({ asset }) => selected.has(asset.id)).length;
   const allVisibleSelected = rows.length > 0 && visibleSelectedCount === rows.length;
   const changeSelection = (ids: string[], checked: boolean) => setSelected(current => {
@@ -175,6 +181,14 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
       <label><input type="checkbox" checked={onlySelected} disabled={!onlySelected && selectedCount === 0}
         onChange={event => setOnlySelected(event.target.checked)}/> 선택한 자산만 보기</label>
       {selectedCount > 0 && <button className="btn" type="button" onClick={() => { setSelected(new Set()); setOnlySelected(false); }}>선택 해제</button>}
+      {selectedCount > 0 && onBulkEdit && <button className="btn" type="button" onClick={() => setBulkOpen(true)}>일괄 수정</button>}
+      {selectedCount > 0 && onTrash && <button className="btn" type="button" onClick={() => {
+        const hidden = selectedCount - visibleSelectedCount;
+        if (!window.confirm(`선택한 ${selectedCount}개${hidden ? `(필터에서 숨겨진 ${hidden}개 포함)` : ""}를 휴지통으로 이동할까요?`)) return;
+        onTrash(selectedAssets.map(asset => asset.id));
+        setSelected(new Set());
+        setOnlySelected(false);
+      }}>휴지통으로 이동</button>}
       {onSettings && <button className="btn" type="button" onClick={onSettings}>필터 목록 관리</button>}
       {widths && <button className="btn" type="button" onClick={() => setWidths(null)}>열 너비 초기화</button>}
     </div>
@@ -217,7 +231,7 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
             </th>;
           })}
         </tr></thead>
-        <tbody>{rows.length ? rows.map(({ asset, department: assetDepartment, links, size, exampleSize, displayedTools }) => (
+        <tbody>{rows.length ? rows.map(({ asset, department: assetDepartment, links, size, exampleSize, displayedTools, status }) => (
           <tr key={asset.id}>
             <td className="archive-sheet-checkbox"><input type="checkbox" aria-label={asset.title + " 선택"}
               checked={selected.has(asset.id)} onChange={event => changeSelection([asset.id], event.target.checked)}/></td>
@@ -231,7 +245,7 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
               {onEditAsset && <button className="archive-sheet-edit" type="button" aria-label={asset.title + " 정보 수정"} onClick={() => setEditingId(asset.id)}>정보 수정</button>}</td>
             <td className="archive-sheet-nowrap">{asset.uploadDate || "—"}</td>
             <td>{displayedTools.join(", ") || "—"}</td>
-            <td><span className={asset.licenseStatus === "verified" ? "archive-sheet-ok" : "archive-sheet-check"}>{statuses[asset.licenseStatus] ?? "확인 필요"}</span></td>
+            <td><span className={status === "verified" ? "archive-sheet-ok" : "archive-sheet-check"}>{statuses[status] ?? "확인 필요"}</span>{asset.licenseExpiresOn && <small>{asset.licenseExpiresOn}까지</small>}</td>
             <td className="archive-sheet-nowrap">{size || "—"}{exampleSize && <small>예시</small>}</td>
             <td className="archive-sheet-path">{asset.filePath || "—"}</td>
             <td className="archive-sheet-path">{links.length ? links.map(url => (
@@ -241,6 +255,8 @@ export function AdminAssetsView({ assets, onBack, onSelectAsset, onEditAsset, on
         )) : <tr><td className="archive-sheet-empty" colSpan={10}>{assets.length ? "검색 조건에 맞는 자산이 없어요." : "아직 등록된 자산이 없어요."}</td></tr>}</tbody>
       </table>
     </div>
+    {bulkOpen && onBulkEdit && <AdminBulkEdit assets={selectedAssets} visibleCount={visibleSelectedCount}
+      onClose={() => setBulkOpen(false)} onApply={updates => { onBulkEdit(updates); setBulkOpen(false); }}/>}
     {editing && onEditAsset && <AdminAssetEdit key={editing.id} asset={editing} onClose={() => setEditingId("")}
       onSave={updated => { onEditAsset(updated); setEditingId(""); }}/>}
   </main>;

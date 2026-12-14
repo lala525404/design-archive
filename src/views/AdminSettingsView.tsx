@@ -1,23 +1,24 @@
 import React, { useState } from "react";
 import { PageTitle } from "../components/Chrome";
-import { capacityLabel, recordedBytes, type ArchiveCatalog, type CatalogGroup } from "../lib/archiveCatalog";
-import type { DesignAsset } from "../types";
+import { type ArchiveCatalog, type CatalogGroup } from "../lib/archiveCatalog";
+import { ArchiveManagementPanels, managementPanels, type ManagementPanel, type ManagementProps } from "../components/ArchiveManagementPanels";
 
 const tabs: Record<CatalogGroup, string> = {
   departments: "본부", designers: "업로더·디자이너", tools: "사용한 툴", types: "작업 유형",
 };
-type Props = {
-  assets: DesignAsset[]; catalog: ArchiveCatalog; onChange: (value: ArchiveCatalog) => void;
-  onBack: () => void; onOpenAssets: () => void;
+type Props = ManagementProps & {
+  initialPanel?: ManagementPanel; catalog: ArchiveCatalog; onChange: (value: ArchiveCatalog) => void;
+  onBack: () => void;
 };
 
-export function AdminSettingsView({ assets, catalog, onChange, onBack, onOpenAssets }: Props) {
+export function AdminSettingsView({ catalog, onChange, onBack, initialPanel, ...management }: Props) {
+  const { assets } = management;
+  const [panel, setPanel] = useState<ManagementPanel>(initialPanel ?? "catalog");
   const [group, setGroup] = useState<CatalogGroup>("departments");
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const entries = catalog[group];
-  const measured = assets.map(asset => recordedBytes(asset.fileSize)).filter((bytes): bytes is number => bytes !== null);
   const reserved = (id: string) => assets.some(asset => ({
     departments: asset.service === id,
     designers: asset.designer === id || !!asset.versions?.some(version => version.designer === id),
@@ -42,12 +43,15 @@ export function AdminSettingsView({ assets, catalog, onChange, onBack, onOpenAss
     clear();
   };
   return <main className="page-shell archive-admin">
-    <PageTitle title="관리 설정" subtitle="샘플 자산의 분류와 등록·검색 목록을 관리하세요." onBack={onBack}/>
-    <section className="archive-admin-recent archive-settings-capacity" aria-label="용량 관리">
-      <div className="archive-admin-recent-heading"><h2>용량 관리</h2><button type="button" className="btn" onClick={onOpenAssets}>자산별 용량 수정</button></div>
-      <p>기록된 용량 합계 <strong>{capacityLabel(measured.reduce((sum, size) => sum + size, 0))}</strong> · 용량 미기록 {assets.length - measured.length}개</p>
-    </section>
-    <section className="archive-settings" aria-label="등록 및 필터 목록 관리">
+    <PageTitle title="관리 설정" subtitle="샘플 자산의 등록 기준과 운영 설정을 관리하세요. 변경 사항은 현재 샘플 세션에 적용돼요." onBack={onBack}/>
+    <div className="archive-settings">
+      <div className="archive-admin-links" role="group" aria-label="관리 설정 메뉴">
+        {(Object.keys(managementPanels) as ManagementPanel[]).map(key => <button type="button" key={key}
+          aria-pressed={panel === key} onClick={() => setPanel(key)}>{managementPanels[key]}</button>)}
+      </div>
+      {panel !== "catalog" && <ArchiveManagementPanels key={panel} panel={panel} {...management}/>}
+    </div>
+    {panel === "catalog" && <section className="archive-settings" aria-label="등록 및 필터 목록 관리">
       <div className="archive-admin-links" role="group" aria-label="관리 항목">
         {(Object.keys(tabs) as CatalogGroup[]).map(key => <button key={key} type="button" aria-pressed={group === key}
           onClick={() => { setGroup(key); clear(); setMessage(""); }}>{tabs[key]}</button>)}
@@ -79,6 +83,6 @@ export function AdminSettingsView({ assets, catalog, onChange, onBack, onOpenAss
         </li>)}
       </ul>
       <p role="status">{message}</p>
-    </section>
+    </section>}
   </main>;
 }

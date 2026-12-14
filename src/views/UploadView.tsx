@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
+import { registrationIssues, type ManagementSettings } from "../lib/archiveManagement";
 import { AssetType, ChangeReason, DesignAsset, VersionEntry } from "../types";
 import {
   CHANGE_REASONS,
@@ -48,6 +49,8 @@ export interface UploadResult {
 interface UploadViewProps {
   assets?: DesignAsset[];
   onBack: () => void;
+  allowedDepartments?: string[];
+  management?: ManagementSettings;
   onSubmit: (result: UploadResult) => void;
   /** 프로젝트 화면의 "파일 추가": 이 프로젝트 폴더에 추가 */
   presetFolder?: string;
@@ -188,6 +191,8 @@ const CHECK_RESOURCES = ["AI"];
 export const UploadView: React.FC<UploadViewProps> = ({
   assets = [],
   onBack,
+  allowedDepartments,
+  management,
   onSubmit,
   presetFolder,
   reviseAssetId,
@@ -424,6 +429,10 @@ export const UploadView: React.FC<UploadViewProps> = ({
     setItems((prev) => prev.map((it) => (it.key === key ? { ...it, ...p } : it)));
 
   const submit = () => {
+    if (allowedDepartments?.length && !allowedDepartments.includes(service)) {
+      setError("등록 권한이 있는 본부를 선택해 주세요.");
+      return;
+    }
     if (!isRevision) {
       const registeredDesigners = catalogOptions(catalog, "designers", "active").map(entry => entry.id);
       const registeredDepartments = catalogOptions(catalog, "departments", "active").map(entry => entry.id);
@@ -521,6 +530,15 @@ export const UploadView: React.FC<UploadViewProps> = ({
         });
       }
     });
+    if (management) {
+      const firstIssue = [...added, ...updated].map(asset => ({
+        name: asset.fileName, issues: registrationIssues(asset, management),
+      })).find(item => item.issues.length);
+      if (firstIssue) {
+        setError(`${firstIssue.name} · ${firstIssue.issues.join(", ")} 항목을 확인해 주세요.`);
+        return;
+      }
+    }
     // 같은 프로젝트의 다른 파일들도 프로젝트 정보(제목·구성 등)를 맞춘다
     existingInProject.forEach((a) => {
       if (!updated.some((u) => u.id === a.id)) updated.push({ ...a, ...projectFields });

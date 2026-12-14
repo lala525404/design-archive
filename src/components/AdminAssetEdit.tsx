@@ -54,6 +54,12 @@ export function AdminAssetEdit({ asset, onSave, onClose }: {
           <option value="verified">확인 완료</option><option value="needs_review">검토 필요</option>
           <option value="restricted">사용 제한</option><option value="expired">만료</option>
         </select></label>
+        <label>라이선스 사용 기한<input type="date" value={draft.licenseExpiresOn ?? ""}
+          onChange={event => change("licenseExpiresOn", event.target.value || undefined)}/></label>
+        <label>라이선스 담당자<input value={draft.licenseOwner ?? ""} maxLength={120}
+          onChange={event => change("licenseOwner", event.target.value || undefined)}/></label>
+        <label>라이선스 증빙·출처<input value={draft.licenseEvidence ?? ""} maxLength={500} placeholder="증빙 파일 위치 또는 출처"
+          onChange={event => change("licenseEvidence", event.target.value || undefined)}/></label>
         <label>기록 용량<input value={draft.fileSize ?? ""} placeholder="예: 32 MB" maxLength={30} onChange={event => change("fileSize", event.target.value)}/></label>
       </div>
       <fieldset className="archive-edit-tools"><legend>사용한 툴</legend>{tools.map(tool => <label key={tool}>

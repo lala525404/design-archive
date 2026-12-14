@@ -71,6 +71,9 @@ export interface DesignAsset {
   hasSandoll: boolean;
   licenseStatus: LicenseStatus;
   licenseNote?: string;
+  licenseExpiresOn?: string;
+  licenseOwner?: string;
+  licenseEvidence?: string;
   uploadDate: string;
   bgColor: string;
   accentColor: string;

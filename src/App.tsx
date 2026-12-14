@@ -1,3 +1,4 @@
+import { canRestoreEntry, createManagementSettings, licenseReview, type AssetChange, type AuditEntry, type ManagementSettings } from "./lib/archiveManagement";
 import { ArchiveCatalogContext, createArchiveCatalog } from "./lib/archiveCatalog";
 import { AdminSettingsView } from "./views/AdminSettingsView";
 import { AdminAssetsView } from "./views/AdminAssetsView";
@@ -96,12 +97,23 @@ function ArchiveApp() {
   });
 
   // Application state
-  const [assets, setAssets] = useState<DesignAsset[]>(INITIAL_ASSETS);
+  const [archive, setArchive] = useState({ assets: INITIAL_ASSETS, audit: [] as AuditEntry[] });
+  const [management, setManagement] = useState(createManagementSettings);
+  const [settingsPanel, setSettingsPanel] = useState(initial.role === "licenses" ? "licenses" : "catalog");
+  const { assets: storedAssets, audit } = archive;
   const [catalog, setCatalog] = useState(createArchiveCatalog);
   const [fonts, setFonts] = useState<SandollFontItem[]>(INITIAL_SAN_DOLL_FONTS);
   const [userRole, setUserRole] = useState<UserRole>("designer");
   const canOpenAdmin = demo && userRole === "admin";
-  const view = signedIn && (!isAdminView(requestedView) || canOpenAdmin) ? requestedView : "landing";
+  const access = demo ? management.access[userRole] : null;
+  const canUpload = access ? access.enabled && access.rights.view && access.rights.upload : userRole !== "user";
+  const canEdit = access ? access.enabled && access.rights.view && access.rights.edit : userRole !== "user";
+  const canReadDepartment = (id: string) => !access || !access.departments.length || access.departments.includes(id);
+  const assets = !access ? storedAssets : storedAssets.filter(asset => access.enabled && access.rights.view && canReadDepartment(asset.service));
+  const canReuse = (asset: DesignAsset) => !demo || !management.restrictExpired || licenseReview(asset, management.reminderDays) !== "expired";
+  const reusableAssets = assets.filter(canReuse);
+  const view = signedIn && (!isAdminView(requestedView) || canOpenAdmin) && (requestedView !== "upload" || canUpload)
+    ? requestedView : "landing";
   const [searchQuery, setSearchQuery] = useState(initial.q ?? "");
   const toRole = (r?: string): GuideRole =>
     r === "planner" || r === "admin" ? r : "uploader";
@@ -124,7 +136,8 @@ function ArchiveApp() {
   const [usingDemo, setUsingDemo] = useState(demo);
   if (usingDemo !== demo) {
     setUsingDemo(demo);
-    setAssets(INITIAL_ASSETS);
+    setArchive({ assets: INITIAL_ASSETS, audit: [] });
+    setManagement(createManagementSettings());
     setCatalog(createArchiveCatalog());
     setFonts(INITIAL_SAN_DOLL_FONTS);
     setPosts(INITIAL_POSTS);
@@ -188,6 +201,7 @@ function ArchiveApp() {
     if (r.view === "search") setSearchQuery(r.q ?? "");
     if (r.view === "detail" && r.id) setSelectedAssetId(r.id);
     if (r.view === "project" && r.key) setSelectedProjectKey(r.key);
+    if (r.view === "admin-settings") setSettingsPanel(r.role === "licenses" ? "licenses" : "catalog");
     if (r.view === "journal") setPostId(r.id);
     if (r.view === "guide") setGuideRole(toRole(r.role));
     if (r.view === "browse") setFolderPath(r.path ? r.path.split("/").filter(Boolean) : []);
@@ -260,8 +274,10 @@ function ArchiveApp() {
     if (view !== "prompt") setView("prompt");
   };
 
-  const openUpload = (preset: { folder?: string; reviseId?: string } = {}) =>
+  const openUpload = (preset: { folder?: string; reviseId?: string } = {}) => {
+    if (signedIn && !canUpload) return;
     navigate({ view: "upload", folder: preset.folder, revise: preset.reviseId });
+  };
 
   // Toast feedback state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -293,14 +309,54 @@ function ArchiveApp() {
   };
 
   const handleOpenPromptStudio = (asset: DesignAsset) => {
+    if (!canReuse(asset)) { showToast("사용 기한이 지난 자산으로 2차 디자인을 만들 수 없어요."); return; }
     setPromptAsset(asset);
     setOpenDesignRequest(value => value + 1);
     setView("prompt");
   };
 
+  const actor = user?.name ?? (canOpenAdmin ? "샘플 관리자" : userRole === "designer" ? "샘플 디자이너" : "샘플 이용자");
+  const auditEntry = (label: string) => ({ id: crypto.randomUUID(), at: Date.now(), actor, label });
+  const modifyAssets = (label: string, updates: DesignAsset[], additions: DesignAsset[] = [], removed: string[] = []) => {
+    const record = auditEntry(label);
+    const byId = new Map(updates.map(asset => [asset.id, asset]));
+    const removals = new Set(removed);
+    setArchive(current => {
+      const changes: AssetChange[] = additions.map(after => ({ after }));
+      const remaining = current.assets.flatMap(before => {
+        if (removals.has(before.id)) { changes.push({ before }); return []; }
+        const after = byId.get(before.id);
+        if (!after || JSON.stringify(before) === JSON.stringify(after)) return [before];
+        changes.push({ before, after });
+        return [after];
+      });
+      return { assets: [...additions, ...remaining], audit: demo && changes.length
+        ? [{ ...record, changes }, ...current.audit] : current.audit };
+    });
+  };
+  const recordSettings = (label: string, before: unknown, after: unknown) => {
+    const data = { before: JSON.stringify(before, null, 2), after: JSON.stringify(after, null, 2) };
+    if (data.before === data.after) return;
+    const entry = { ...auditEntry(label), changes: [], settings: data };
+    setArchive(current => ({ ...current, audit: [entry, ...current.audit] }));
+  };
+  const restoreAssets = (entry: AuditEntry) => {
+    if (!canOpenAdmin) return;
+    if (!canRestoreEntry(entry, storedAssets, audit, management.retentionDays)) {
+      showToast("자산 상태가 바뀌었거나 복구 기간이 지났어요.");
+      return;
+    }
+    modifyAssets("자산 복원", entry.changes.flatMap(change => change.before && change.after ? [change.before] : []),
+      entry.changes.flatMap(change => change.before && !change.after ? [change.before] : []));
+    showToast("자산을 복원했어요.");
+  };
+
   const handleUploadSubmit = ({ added, updated, project }: UploadResult) => {
-    const byId = new Map(updated.map((a) => [a.id, a]));
-    setAssets([...added, ...assets.map((a) => byId.get(a.id) ?? a)]);
+    if (!canUpload || [...added, ...updated].some(asset => !canReadDepartment(asset.service))) {
+      showToast("이 본부에 자산을 등록할 수 없어요.");
+      return;
+    }
+    modifyAssets("자산 등록·버전 변경", updated, added);
     const total = added.length + updated.length;
     const versionText = updated.length ? ` (새 버전 ${updated.length}개)` : "";
     if (total === 1) {
@@ -315,13 +371,14 @@ function ArchiveApp() {
   };
 
   const handleUpdateAssets = (list: DesignAsset[], message: string) => {
-    const byId = new Map(list.map((a) => [a.id, a]));
-    setAssets(assets.map((a) => byId.get(a.id) ?? a));
+    if (!canEdit || list.some(asset => !assets.some(current => current.id === asset.id) || !canReadDepartment(asset.service))) return;
+    modifyAssets("프로젝트 정보 수정", list);
     showToast(message);
   };
 
   const handleUpdateAsset = (updated: DesignAsset) => {
-    setAssets(current => current.map(a => a.id === updated.id ? updated : a));
+    if (!canEdit || !assets.some(asset => asset.id === updated.id) || !canReadDepartment(updated.service)) return;
+    modifyAssets("자산 정보 수정", [updated]);
     showToast("수정 내용을 저장했어요.");
   };
 
@@ -336,7 +393,7 @@ function ArchiveApp() {
   };
 
   const currentSelectedAsset =
-    assets.find((a) => a.id === selectedAssetId) || assets[0];
+    assets.find((a) => a.id === selectedAssetId);
 
   const myUploadsCount = assets.filter((a) => a.designer === CURRENT_DESIGNER).length;
 
@@ -356,7 +413,7 @@ function ArchiveApp() {
         onNavigate={(v) => (v === "upload" ? openUpload() : setView(v))}
         onOpenMenu={openMenu}
         accountActions={<TeamAccountActions onOpen={openTeamWork}/>}
-        canUpload={userRole !== "user"}
+        canUpload={canUpload}
       />
       )}
       <div id="main-content" tabIndex={-1} />
@@ -384,7 +441,7 @@ function ArchiveApp() {
           onNavigate={(v) => (v === "upload" ? openUpload() : setView(v))}
           onSelectProject={handleSelectProject}
           onOpenTeamWork={openTeamWork}
-          canUpload={userRole !== "user"}
+          canUpload={canUpload}
         />
       )}
 
@@ -398,7 +455,7 @@ function ArchiveApp() {
           onReviseFile={(id, folder) => openUpload({ folder, reviseId: id })}
           onUpdateAssets={handleUpdateAssets}
           onOpenFolder={(a) => openFolder(folderPathOf(a))}
-          canUpload={userRole !== "user"}
+          canUpload={canUpload}
         />
       )}
 
@@ -462,11 +519,15 @@ function ArchiveApp() {
           onSelectAsset={handleSelectAsset}
           onOpenProject={handleSelectProject}
           onAddFiles={(folder) => openUpload({ folder })}
-          canUpload={userRole !== "user"}
+          canUpload={canUpload}
         />
       )}
 
-      {view === "detail" && (
+      {view === "detail" && !currentSelectedAsset && <main className="page-shell">
+        <p role="status">이 자산을 열 수 없어요.</p>
+        <button className="btn" onClick={() => goBack({ view: "search" })}>뒤로</button>
+      </main>}
+      {view === "detail" && currentSelectedAsset && (
         <DetailView
           key={currentSelectedAsset.id}
           asset={currentSelectedAsset}
@@ -475,7 +536,7 @@ function ArchiveApp() {
           onOpenPromptStudio={handleOpenPromptStudio}
           onUpdateAsset={handleUpdateAsset}
           onOpenMenu={openMenu}
-          userRole={userRole}
+          userRole={canEdit ? (userRole === "user" ? "designer" : userRole) : "user"}
           allAssets={assets}
           onSelectAsset={handleSelectAsset}
           onOpenProject={handleSelectProject}
@@ -490,14 +551,16 @@ function ArchiveApp() {
           presetFolder={uploadPreset.folder}
           reviseAssetId={uploadPreset.reviseId}
           onBack={() => goBack({ view: "landing" })}
+          management={demo ? management : undefined}
+          allowedDepartments={access?.departments}
           onSubmit={handleUploadSubmit}
         />
       )}
 
       {signedIn && <div hidden={view !== "prompt"}>
         <PromptStudioView
-          initialAsset={promptAsset}
-          allAssets={assets}
+          initialAsset={reusableAssets.find(asset => asset.id === promptAsset.id)}
+          allAssets={reusableAssets}
           onBack={() => goBack({ view: "landing" })}
           onOpenMenu={openMenu}
           sampleJob={sampleJob}
@@ -530,16 +593,39 @@ function ArchiveApp() {
       )}
 
       {canOpenAdmin && view === "admin" && <AdminView assets={assets} onBack={() => goBack({ view: "landing" })}
-        onNavigate={setView} onSelectAsset={handleSelectAsset}/>}
+        onNavigate={setView} onSelectAsset={handleSelectAsset} reminderDays={management.reminderDays}
+        onReview={() => navigate({ view: "admin-settings", role: "licenses" })}/>}
 
       {canOpenAdmin && <div hidden={view !== "admin-assets"}>
         <AdminAssetsView assets={assets} onBack={() => goBack({ view: "admin" })} onSelectAsset={handleSelectAsset}
+          onBulkEdit={updates => {
+            if (!canOpenAdmin) return;
+            modifyAssets("자산 일괄 수정", updates);
+            showToast(`${updates.length}개 자산을 수정했어요.`);
+          }}
+          onTrash={ids => {
+            if (!canOpenAdmin) return;
+            modifyAssets("휴지통 이동", [], [], ids);
+            showToast(`${ids.length}개 자산을 휴지통으로 이동했어요.`);
+          }}
           onEditAsset={updated => { if (canOpenAdmin) handleUpdateAsset(updated); }}
           onSettings={() => setView("admin-settings")}/>
       </div>}
 
-      {canOpenAdmin && view === "admin-settings" && <AdminSettingsView assets={assets} catalog={catalog}
-        onChange={value => { if (canOpenAdmin) setCatalog(value); }} onBack={() => goBack({ view: "admin" })}
+      {canOpenAdmin && view === "admin-settings" && <AdminSettingsView key={settingsPanel} initialPanel={settingsPanel === "licenses" ? "licenses" : "catalog"}
+        assets={assets} catalog={catalog} settings={management} audit={audit}
+        onSettings={(value: ManagementSettings, label) => {
+          if (!canOpenAdmin) return;
+          recordSettings(label, management, value);
+          setManagement(value);
+          showToast("설정을 저장했어요.");
+        }}
+        onRestore={restoreAssets} onEditAsset={handleUpdateAsset}
+        onChange={value => {
+          if (!canOpenAdmin) return;
+          recordSettings("등록·필터 목록 수정", catalog, value);
+          setCatalog(value);
+        }} onBack={() => goBack({ view: "admin" })}
         onOpenAssets={() => setView("admin-assets")}/>}
 
       {/* Slide-out Navigation Drawer */}
