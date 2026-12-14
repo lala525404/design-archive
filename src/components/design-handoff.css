@@ -27,7 +27,7 @@
 }
 
 .team-work-dialog { position: fixed; inset: 0; margin: auto; width: min(480px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); overflow: auto; border: 1px solid #dfe5ef; border-radius: 14px; background: white; color: #252c38; padding: 20px; }
-.team-work-dialog::backdrop { background: #18223666; }
+.team-work-dialog::backdrop { background: #18223666; backdrop-filter: blur(5px); }
 .team-work-dialog[open], .team-work-dialog form, .team-work-dialog label { display: grid; gap: 12px; }
 .team-work-dialog label { font-size: 13px; font-weight: 600; }
 .team-work-dialog :is(input, select, textarea) { width: 100%; min-width: 0; padding: 8px; border: 1px solid #d8deea; border-radius: 7px; font: inherit; }
@@ -45,3 +45,6 @@
 .team-account-actions { gap: 6px; }
 .team-account-actions .btn { min-height: 36px; padding: 7px 10px; font-size: 12px; }
 .team-account-actions .team-account-retry { flex: 1 0 auto; justify-content: center; }
+
+.archive-demo-notice { margin: 0; padding: 8px 16px; text-align: center; font-size: 12px; color: #33476e; background: #eef4ff; }
+.app-shell.is-landing .archive-demo-notice { position: absolute; z-index: 2; top: 70px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); border-radius: 8px; }

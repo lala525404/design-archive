@@ -162,7 +162,7 @@ export function LandingView({
             <FolderOpen size={16} strokeWidth={2.2} />
             폴더로 보기
           </button>
-          {onOpenSecondaryDesign && <button type="button" className="hero-pill" onClick={() => useService(onOpenSecondaryDesign)}>
+          {onOpenSecondaryDesign && <button type="button" className="hero-pill" onClick={onOpenSecondaryDesign}>
             <WandSparkles size={16} strokeWidth={2.2} />
             2차 창작하기
           </button>}

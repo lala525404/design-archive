@@ -10,11 +10,14 @@ const teamRoleLabel: Record<Member["role"], string> = {
 };
 const TeamAccount = createContext<{
   session: Session | null;
+  demo: boolean;
+  setDemo: (value: boolean) => void;
   setSession: React.Dispatch<React.SetStateAction<Session | null>>;
 } | null>(null);
 
 export function TeamAccountProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [demo, setDemo] = useState(false);
   useEffect(() => {
     let active = true;
     void teamRequest<Session>().then(value => {
@@ -22,16 +25,18 @@ export function TeamAccountProvider({ children }: { children: React.ReactNode })
     }).catch(() => { /* The login panel reports connection failures. */ });
     return () => { active = false; };
   }, []);
-  return <TeamAccount.Provider value={{ session, setSession }}>{children}</TeamAccount.Provider>;
+  return <TeamAccount.Provider value={{ session, setSession, demo, setDemo }}>{children}</TeamAccount.Provider>;
 }
 
-export function useTeamAccountUser() {
-  return useContext(TeamAccount)?.session?.user ?? null;
+export function useArchiveAccess() {
+  const account = useContext(TeamAccount);
+  const user = account?.session?.user ?? null;
+  return { user, demo: !!account?.demo && !user };
 }
 
 export function TeamAccountLabel({ signedOutLabel }: { signedOutLabel: string }) {
-  const user = useContext(TeamAccount)?.session?.user;
-  return <>{user ? `${user.name} · ${teamRoleLabel[user.role]}` : signedOutLabel}</>;
+  const { user, demo } = useArchiveAccess();
+  return <>{user ? `${user.name} · ${teamRoleLabel[user.role]}` : demo ? "샘플 이용자" : signedOutLabel}</>;
 }
 
 export const TeamWorkNavigation = createContext<{ incoming: Work | null; open: (work: Work) => void } | null>(null);
@@ -56,47 +61,68 @@ async function teamRequest<T>(data?: object, query = "") {
   return body as T;
 }
 
-function SampleVerification({ onBack }: { onBack: () => void }) {
+type AccountMode = "login" | "register" | "reset";
+type SampleStep = "ready" | "sent" | "password";
+
+function SampleVerification({ mode, step, onStep, onComplete }: {
+  mode: AccountMode; step: SampleStep; onStep: (step: SampleStep) => void; onComplete: () => void;
+}) {
   const sampleCode = "482731";
-  const [stage, setStage] = useState<"ready" | "sent" | "verified">("ready");
   const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
-  return <form className="sample-verification" onSubmit={event => {
-    event.preventDefault();
-    if (stage !== "sent") return;
-    if (code.trim() !== sampleCode) {
-      setError("샘플 메일에 표시된 6자리 코드를 입력해 주세요.");
-      return;
+  const submit = () => {
+    if (step === "sent") {
+      if (code.trim() !== sampleCode) {
+        setError("샘플 메일에 표시된 6자리 코드를 입력해 주세요.");
+        return;
+      }
+      setError("");
+      if (mode === "login") onComplete();
+      else onStep("password");
+    } else if (step === "password") {
+      if (password.length < 12 || password !== confirmation) {
+        setError("시연용 비밀번호는 12자 이상으로 두 칸에 똑같이 입력해 주세요.");
+        return;
+      }
+      setPassword(""); setConfirmation(""); onComplete();
     }
-    setError("");
-    setStage("verified");
-  }}>
-    <strong>샘플 인증 체험</strong>
-    <p>화면에서 인증 과정을 시연합니다. 실제 메일 발송이나 계정 생성은 하지 않아요.</p>
-    {stage === "ready" && <>
-      <label>샘플 이메일<input type="email" value="demo@kggroup.co.kr" readOnly/></label>
-      <button type="button" className="btn btn-primary" onClick={() => setStage("sent")}>샘플 인증 메일 보내기</button>
+  };
+  return <form className="sample-verification" onSubmit={event => { event.preventDefault(); submit(); }}>
+    <strong>{mode === "register" ? "샘플 회원가입" : mode === "reset" ? "샘플 비밀번호 재설정" : "샘플 인증 체험"}</strong>
+    <p>이 브라우저에서만 체험합니다. 실제 메일과 계정은 생성되지 않아요.</p>
+    {step === "ready" && <>
+      <input type="email" aria-label="샘플 이메일" value="demo@kggroup.co.kr" readOnly/>
+      <button type="button" className="btn btn-primary" onClick={() => { setCode(""); setError(""); onStep("sent"); }}>샘플 인증 메일 보내기</button>
     </>}
-    {stage === "sent" && <>
+    {step === "sent" && <>
       <div className="sample-verification-mail">
         <strong>샘플 받은편지함</strong>
         <p>아카이브 인증 코드 <code>{sampleCode}</code></p>
       </div>
       <label>샘플 인증 코드<input value={code} onChange={event => { setCode(event.target.value); setError(""); }}
-        inputMode="numeric" autoComplete="off" maxLength={6} required autoFocus/></label>
-      <p role="status">{error}</p>
-      <button type="submit" className="btn btn-primary">샘플 인증 확인</button>
+        inputMode="numeric" autoComplete="off" maxLength={6} required/></label>
+      <button type="submit" className="btn btn-primary">{mode === "login" ? "인증하고 서비스 체험하기" : "인증하고 비밀번호 설정"}</button>
     </>}
-    {stage === "verified" && <p className="sample-verification-mail" role="status">샘플 이메일 인증을 완료했어요.</p>}
-    <button type="button" className="btn" onClick={onBack}>로그인으로 돌아가기</button>
+    {step === "password" && <>
+      <strong>비밀번호 설정</strong>
+      <p>시연용 비밀번호를 입력해 주세요. 입력한 값은 저장되지 않아요.</p>
+      <label>비밀번호<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required
+        value={password} onChange={event => { setPassword(event.target.value); setError(""); }}/></label>
+      <label>비밀번호 확인<input type="password" autoComplete="new-password" minLength={12} maxLength={128} required
+        value={confirmation} onChange={event => { setConfirmation(event.target.value); setError(""); }}/></label>
+      <button type="submit" className="btn btn-primary">비밀번호 설정하고 서비스 체험하기</button>
+    </>}
+    {error && <p role="status">{error}</p>}
   </form>;
 }
 
-function AccountForm({ busy, available, run, onLogin, onMessage, onSample, onRetry }: {
+function AccountForm({ mode, setMode, busy, available, run, onLogin, onMessage, onSample, onRetry }: {
+  mode: AccountMode; setMode: (mode: AccountMode) => void;
   busy: boolean; available: boolean; run: (operation: () => Promise<void>) => Promise<void>;
   onLogin: (session: Session) => void; onMessage: (message: string) => void; onSample: () => void; onRetry: () => void;
 }) {
-  const [mode, setMode] = useState<"login" | "register" | "reset">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -121,9 +147,9 @@ function AccountForm({ busy, available, run, onLogin, onMessage, onSample, onRet
   return <form onSubmit={event => { event.preventDefault(); if (available && !busy) void submit(); }}>
     <fieldset className="team-account-fields" disabled={busy}>
     {mode !== "login" && <strong>{mode === "register" ? "회원가입" : "비밀번호 찾기"}</strong>}
-    <label>사내 이메일<input type="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
+    <input aria-label="사내 이메일" type="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
       required maxLength={80} placeholder="name@kggroup.co.kr"
-      value={email} onChange={event => { setEmail(event.target.value); setCodeSent(false); setCode(""); }}/></label>
+      value={email} onChange={event => { setEmail(event.target.value); setCodeSent(false); setCode(""); }}/>
     {mode !== "login" && <p>@kggroup.co.kr 주소로 받은 인증 코드가 필요해요.</p>}
     {codeSent && <label>이메일 인증 코드<input required autoComplete="one-time-code" maxLength={43}
       value={code} onChange={event => setCode(event.target.value.trim())}/></label>}
@@ -133,7 +159,8 @@ function AccountForm({ busy, available, run, onLogin, onMessage, onSample, onRet
       <input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"}
         minLength={mode === "login" ? undefined : 12} maxLength={128} required
         value={password} onChange={event => setPassword(event.target.value)}/></label>}
-    <button type="submit" className="btn btn-primary" disabled={!available || busy}>{emailOnly ? "인증 메일 보내기" :
+    {!available && <button type="button" className="btn btn-primary" disabled={busy} onClick={onSample}>샘플 인증 체험하기</button>}
+    <button type="submit" className={available ? "btn btn-primary" : "btn"} disabled={!available || busy}>{emailOnly ? "인증 메일 보내기" :
       mode === "login" ? "로그인" : mode === "register" ? "가입 완료" : "비밀번호 변경"}</button>
     </fieldset>
     <div className="handoff-tools team-account-actions">
@@ -141,10 +168,8 @@ function AccountForm({ busy, available, run, onLogin, onMessage, onSample, onRet
         <button type="button" className="btn" disabled={busy} onClick={() => changeMode("register")}>회원가입</button>
         <button type="button" className="btn" disabled={busy} onClick={() => changeMode("reset")}>비밀번호 찾기</button>
       </> : <>
-        <button type="button" className="btn" disabled={busy} onClick={() => changeMode("login")}>로그인으로 돌아가기</button>
         {codeSent && <button type="button" className="btn" disabled={busy} onClick={() => setCodeSent(false)}>코드 다시 받기</button>}
       </>}
-      {(mode === "login" || emailOnly) && <button type="button" className="btn" disabled={busy} onClick={onSample}>샘플 인증 체험</button>}
       {!available && <button type="button" className="btn team-account-retry" disabled={busy} onClick={onRetry}>서버 연결 다시 확인</button>}
     </div>
   </form>;
@@ -163,7 +188,9 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
   const [localSession, setLocalSession] = useState<Session | null>(null);
   const session = account ? account.session : localSession;
   const setSession = account?.setSession ?? setLocalSession;
-  const [showSample, setShowSample] = useState(false);
+  const [mode, setMode] = useState<AccountMode>("login");
+  const [sampleStep, setSampleStep] = useState<SampleStep | null>(null);
+  const { demo } = useArchiveAccess();
   const [work, setWork] = useState<Work | null>(null);
   const [found, setFound] = useState<Work | null>(null);
   const [query, setQuery] = useState("");
@@ -205,11 +232,12 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
   const launchDialog = () => {
     const panel = dialog.current;
     if (!panel || panel.open) return;
-    setShowSample(false);
+    setSampleStep(null);
+    setMode("login");
     panel.showModal();
     setFound(null);
     if (editor && !notes) setNotes(editor.initialNotes);
-    void refreshSession();
+    if (!demo) void refreshSession();
   };
   const lastLaunch = useRef(0);
   const launchRequest = props.launchRequest;
@@ -233,10 +261,31 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
   return <>
     {editor && <button type="button" className="btn" onClick={launchDialog}><FolderSearch size={16}/> {work?.number ?? "팀 작업 저장·검색"}</button>}
     <dialog ref={dialog} className="team-work-dialog" aria-labelledby={dialogTitle} onCancel={event => { if (busy) event.preventDefault(); }}>
-      <div className="handoff-heading"><h2 id={dialogTitle}>{session?.user ? "팀 작업 저장·검색" : "개인 로그인 · 작업 검색"}</h2><button type="button" className="btn" disabled={busy} onClick={() => dialog.current?.close()}>닫기</button></div>
-      {!session?.user && (showSample ? <SampleVerification onBack={() => setShowSample(false)}/> :
-        <AccountForm busy={busy} available={!!session} run={run} onLogin={setSession} onMessage={setMessage} onSample={() => setShowSample(true)} onRetry={() => void refreshSession()}/>)}
-      {session?.user && <>
+      <div className="handoff-heading">
+        <h2 id={dialogTitle}>{demo ? "샘플 서비스 체험" : session?.user ? "팀 작업 저장·검색" : "개인 로그인 · 작업 검색"}</h2>
+        <div className="handoff-tools">
+          {!demo && !session?.user && (mode !== "login" || sampleStep) && <button type="button" className="btn" disabled={busy} onClick={() => {
+            if (sampleStep === "password") setSampleStep("sent");
+            else if (sampleStep === "sent") setSampleStep("ready");
+            else if (sampleStep === "ready") setSampleStep(null);
+            else setMode("login");
+          }}>뒤로가기</button>}
+          <button type="button" className="btn" disabled={busy} onClick={() => dialog.current?.close()}>닫기</button>
+        </div>
+      </div>
+      {demo ? <>
+        <p>샘플 이용자로 로그인했어요. 이 브라우저에서 예시 자료를 찾아보고 디자인을 편집할 수 있어요.</p>
+        <p>실제 작업번호 검색, 팀 저장과 알림은 개인 계정 연결 후 사용할 수 있어요.</p>
+        <button type="button" className="btn" onClick={() => { dialog.current?.close(); account?.setDemo(false); }}>샘플 체험 종료</button>
+      </> : !session?.user && (sampleStep ?
+        <SampleVerification mode={mode} step={sampleStep} onStep={setSampleStep} onComplete={() => {
+          dialog.current?.close();
+          setSampleStep(null);
+          account?.setDemo(true);
+        }}/> :
+        <AccountForm key={mode} mode={mode} setMode={setMode} busy={busy} available={!!session} run={run}
+          onLogin={setSession} onMessage={setMessage} onSample={() => setSampleStep("ready")} onRetry={() => void refreshSession()}/>)}
+      {!demo && session?.user && <>
         <div className="handoff-heading"><strong>{session.user.name} · {teamRoleLabel[session.user.role]}</strong><button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
           setSession(await teamRequest<Session>({ action: "logout" }));
           setFound(null); setQuery(""); setAssignee(""); setWork(null);
@@ -262,7 +311,7 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
           <button className="btn" type="submit" disabled={busy || editor?.disabled || !assignee || !notes.trim()}>담당 지정 · 요청 저장</button>
         </form>}
       </>}
-      {!showSample && <p role="status">{busy ? "처리 중…" : message}</p>}
+      {!demo && !sampleStep && <p role="status">{busy ? "처리 중…" : message}</p>}
     </dialog>
   </>;
 }

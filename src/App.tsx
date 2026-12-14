@@ -1,4 +1,4 @@
-import { TeamAccountProvider, TeamWorkNavigation, TeamWorkPanel, useTeamAccountUser, type Work } from "./components/TeamWorkPanel";
+import { TeamAccountProvider, TeamWorkNavigation, TeamWorkPanel, useArchiveAccess, type Work } from "./components/TeamWorkPanel";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -79,8 +79,8 @@ export default function App() {
 }
 
 function ArchiveApp() {
-  const user = useTeamAccountUser();
-  const signedIn = !!user;
+  const { user, demo } = useArchiveAccess();
+  const signedIn = !!user || demo;
   const initial = useRef(hashToRoute(window.location.hash)).current;
   const [requestedView, setViewState] = useState<View>(initial.view);
   const view = signedIn ? requestedView : "landing";
@@ -114,7 +114,20 @@ function ArchiveApp() {
   const [incomingWork, setIncomingWork] = useState<Work | null>(null);
   const [openToolDesignRequest, setOpenToolDesignRequest] = useState(0);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const openTeamWork = () => setOpenTeamWorkRequest(value => value + 1);
+  const [usingDemo, setUsingDemo] = useState(demo);
+  if (usingDemo !== demo) {
+    setUsingDemo(demo);
+    setAssets(INITIAL_ASSETS);
+    setFonts(INITIAL_SAN_DOLL_FONTS);
+    setPosts(INITIAL_POSTS);
+    setPromptAsset(INITIAL_ASSETS[0]);
+    setIncomingWork(null);
+  }
+  const resumeSecondaryDesign = useRef(false);
+  const openTeamWork = () => {
+    resumeSecondaryDesign.current = false;
+    setOpenTeamWorkRequest(value => value + 1);
+  };
   const openMenu = () => {
     if (signedIn) setIsDrawerOpen(true);
     else openTeamWork();
@@ -217,10 +230,20 @@ function ArchiveApp() {
 
   const setView = (v: View) => navigate({ view: v });
   const openSecondaryDesign = () => {
-    if (!signedIn) { openTeamWork(); return; }
+    if (!signedIn) {
+      openTeamWork();
+      resumeSecondaryDesign.current = true;
+      return;
+    }
     setOpenToolDesignRequest(value => value + 1);
     if (view !== "prompt") setView("prompt");
   };
+  useEffect(() => {
+    if (!demo || !resumeSecondaryDesign.current) return;
+    resumeSecondaryDesign.current = false;
+    setOpenToolDesignRequest(value => value + 1);
+    if (view !== "prompt") setView("prompt");
+  }, [demo]);
   const openTeamWorkItem = (work: Work) => {
     if (!signedIn) return;
     setIncomingWork({ ...work });
@@ -325,6 +348,7 @@ function ArchiveApp() {
       />
       )}
       <div id="main-content" tabIndex={-1} />
+      {demo && <p className="archive-demo-notice" role="status">샘플 체험 중 · 변경 내용은 이 브라우저에서만 확인할 수 있어요.</p>}
       {/* Toast Notification */}
       {toastMessage && (
         <div
