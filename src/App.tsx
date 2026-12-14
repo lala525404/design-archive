@@ -1,4 +1,4 @@
-import { TeamAccountProvider, TeamWorkNavigation, TeamWorkPanel, useArchiveAccess, type Work } from "./components/TeamWorkPanel";
+import { TeamAccountActions, TeamAccountProvider, TeamWorkNavigation, TeamWorkPanel, useArchiveAccess, type Work } from "./components/TeamWorkPanel";
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -344,11 +344,11 @@ function ArchiveApp() {
         view={view}
         onNavigate={(v) => (v === "upload" ? openUpload() : setView(v))}
         onOpenMenu={openMenu}
+        accountActions={<TeamAccountActions onOpen={openTeamWork}/>}
         canUpload={userRole !== "user"}
       />
       )}
       <div id="main-content" tabIndex={-1} />
-      {demo && <p className="archive-demo-notice" role="status">샘플 체험 중 · 변경 내용은 이 브라우저에서만 확인할 수 있어요.</p>}
       {/* Toast Notification */}
       {toastMessage && (
         <div

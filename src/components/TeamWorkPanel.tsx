@@ -39,6 +39,31 @@ export function TeamAccountLabel({ signedOutLabel }: { signedOutLabel: string })
   return <>{user ? `${user.name} · ${teamRoleLabel[user.role]}` : demo ? "샘플 이용자" : signedOutLabel}</>;
 }
 
+export function TeamAccountActions({ onOpen }: { onOpen: () => void }) {
+  const account = useContext(TeamAccount);
+  const { user, demo } = useArchiveAccess();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const logout = async () => {
+    if (!account) return;
+    if (demo) { account.setDemo(false); return; }
+    setBusy(true);
+    setFailed(false);
+    try { account.setSession(await teamRequest<Session>({ action: "logout" })); }
+    catch { setFailed(true); }
+    finally { setBusy(false); }
+  };
+  return <div className="team-top-account">
+    <button type="button" className="landing2-login" onClick={onOpen}>
+      <TeamAccountLabel signedOutLabel="로그인"/>
+    </button>
+    {(user || demo) && <button type="button" className="team-top-logout" disabled={busy} onClick={() => void logout()}>
+      {busy ? "처리 중…" : "로그아웃"}
+    </button>}
+    {failed && <span className="team-top-error" role="alert">로그아웃에 실패했어요. 다시 시도해 주세요.</span>}
+  </div>;
+}
+
 export const TeamWorkNavigation = createContext<{ incoming: Work | null; open: (work: Work) => void } | null>(null);
 
 async function teamRequest<T>(data?: object, query = "") {

@@ -1,4 +1,4 @@
-import { TeamAccountLabel } from "../components/TeamWorkPanel";
+import { TeamAccountActions } from "../components/TeamWorkPanel";
 import React, { useMemo, useState } from "react";
 import { ChevronRight, FolderOpen, Menu, Plus, Search, WandSparkles } from "lucide-react";
 import { DesignAsset } from "../types";
@@ -73,9 +73,7 @@ export function LandingView({
   return (
     <main className="landing2">
       <div className="landing2-top-actions">
-        {onOpenTeamWork && <button type="button" className="landing2-login" onClick={onOpenTeamWork}>
-          <TeamAccountLabel signedOutLabel="로그인"/>
-        </button>}
+        {onOpenTeamWork && <TeamAccountActions onOpen={onOpenTeamWork}/>}
         <button type="button" className="landing2-menu" onClick={() => useService(onOpenMenu)} aria-label="전체 메뉴 열기">
           <Menu size={22} />
         </button>

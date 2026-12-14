@@ -26,11 +26,13 @@ export function Header({
   onNavigate,
   onOpenMenu,
   canUpload,
+  accountActions,
 }: {
   view: AppView;
   onNavigate: (v: AppView) => void;
   onOpenMenu: () => void;
   canUpload: boolean;
+  accountActions?: React.ReactNode;
 }) {
   return (
     <header className="site-header">
@@ -90,6 +92,7 @@ export function Header({
               자산 등록
             </button>
           )}
+          {accountActions}
           <button
             className="icon-btn"
             onClick={onOpenMenu}
@@ -250,4 +253,5 @@ export function Modal({
     </dialog>
   );
 }
+
 

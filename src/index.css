@@ -1476,7 +1476,7 @@ mark {
   backdrop-filter: blur(3px);
 }
 .drawer {
-  padding: 30px 35px;
+  padding: clamp(12px, 2dvh, 22px) 26px;
   background: #ffffff;
   height: 100%;
   overflow-y: auto;
@@ -1490,25 +1490,26 @@ mark {
   font-size: 12px;
   color: #6e6e73;
   border-bottom: 1px solid var(--line);
-  padding-bottom: 24px;
+  padding-bottom: 8px;
 }
 .drawer-head .icon-btn {
   border: 0;
   background: transparent;
 }
 .drawer nav {
-  padding-top: 28px;
+  padding-top: 7px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 2px;
 }
 .drawer nav button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 24px;
+  font-size: 17px;
   letter-spacing: -0.025em;
-  padding: 17px 0;
+  min-height: 38px;
+  padding: 6px 0;
   text-align: left;
   font-weight: 600;
 }
@@ -1523,14 +1524,21 @@ mark {
 }
 .drawer-bottom {
   margin-top: auto;
-  padding-top: 30px;
+  padding-top: 9px;
   display: flex;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
   font-size: 10px;
   color: #86868b;
   border-top: 1px solid var(--line);
+}
+@media (max-height: 660px) {
+  .drawer nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+  .drawer nav > button { min-height: 36px; }
+  .drawer nav > button:first-child, .drawer-tool-group { grid-column: 1 / -1; }
+  .drawer nav .drawer-tool-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+  .drawer nav .drawer-tool-group > strong { grid-column: 1 / -1; }
 }
 .drawer-bottom details {
   position: relative;
@@ -2123,10 +2131,10 @@ mark {
     grid-template-columns: 1fr;
   }
   .drawer {
-    padding: 23px 25px;
+    padding-inline: 20px;
   }
   .drawer nav button {
-    font-size: 23px;
+    font-size: 16px;
   }
   .drawer nav {
     gap: 2px;
