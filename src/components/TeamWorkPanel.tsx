@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useId, useRef, useState } 
 import { AccountProfileProvider, ProfileAvatar, useAccountProfile } from "./AccountProfile";
 import { FolderSearch, Save } from "lucide-react";
 
+import {localWorks,phases,type LocalWork} from "../lib/localWorks";
 type Kind = "course" | "design";
 type Member = { id: string; name: string; role: "planner" | "designer" | "developer" | "pending" };
 export type Work = { number: string; kind: Kind; owner: string; assignee: string | null; revision: number; notes: string; snapshot: unknown };
@@ -49,7 +50,7 @@ export function TeamAccountActions({ onOpen, onProfile }: { onOpen?: () => void;
   const [failed, setFailed] = useState(false);
   const logout = async () => {
     if (!account) return;
-    if (demo) { account.setDemo(false); return; }
+    if (demo) { if(window.confirm("샘플 자산과 설정은 초기화됩니다. 내 작업에 저장한 편집본은 이 탭을 닫기 전까지 유지됩니다. 로그아웃할까요?")) account.setDemo(false); return; }
     setBusy(true);
     setFailed(false);
     try { account.setSession(await teamRequest<Session>({ action: "logout" })); }
@@ -73,7 +74,7 @@ export function TeamAccountActions({ onOpen, onProfile }: { onOpen?: () => void;
   </div>;
 }
 
-export const TeamWorkNavigation = createContext<{ incoming: Work | null; open: (work: Work) => void } | null>(null);
+export const TeamWorkNavigation = createContext<{ incoming: Work | null; owner?:string; open: (work: Work) => void } | null>(null);
 
 async function teamRequest<T>(data?: object, query = "") {
   const response = await fetch("/api/team-work" + query, {
@@ -210,6 +211,7 @@ function AccountForm({ mode, setMode, busy, available, run, onLogin, onMessage, 
 }
 
 type EditorWorkPanel<T> = {
+  local?:LocalWork; saveHere?:(title:string,copy:boolean)=>void;
   kind: Kind; takeSnapshot: () => T; restoreSnapshot: (snapshot: T) => void;
   enterEditor: () => void; initialNotes: string; disabled: boolean; launchRequest?: never;
 };
@@ -226,6 +228,10 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
   const [sampleStep, setSampleStep] = useState<SampleStep | null>(null);
   const { demo } = useArchiveAccess();
   const [work, setWork] = useState<Work | null>(null);
+  const [localList,setLocalList]=useState<LocalWork[]>([]);
+  const [localName,setLocalName]=useState("");
+  const [phaseFilter,setPhaseFilter]=useState("");
+  const matching=localList.filter(w=>(!phaseFilter || w.phase===phaseFilter) && [w.title,w.number,w.assignee,w.notes].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   const [found, setFound] = useState<Work | null>(null);
   const [query, setQuery] = useState("");
   const [assignee, setAssignee] = useState("");
@@ -233,6 +239,9 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const dialogTitle = useId();
+  useEffect(()=>{
+    setFound(null);setWork(null);setLocalList([]);setQuery("");setNotes("");setAssignee("");setMessage("");
+  },[session?.user?.id,navigation?.owner,demo]);
   const lastOpened = useRef<Work | null>(null);
   const openWork = (item: Work) => {
     if (!editor) return;
@@ -247,7 +256,7 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
   };
   const incoming = navigation?.incoming;
   useEffect(() => {
-    if (!incoming || !editor || incoming.kind !== editor.kind || lastOpened.current === incoming || editor.disabled) return;
+    if (!incoming || (demo && incoming.owner!==navigation?.owner) || !editor || incoming.kind !== editor.kind || lastOpened.current === incoming || editor.disabled) return;
     lastOpened.current = incoming;
     openWork(incoming);
   }, [incoming, editor?.kind, editor?.disabled]);
@@ -268,6 +277,10 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
     if (!panel || panel.open) return;
     setSampleStep(null);
     setMode("login");
+    if(demo){
+      setQuery("");setMessage("");setPhaseFilter("");setLocalName(editor?.local?.title??"");
+      try{setLocalList(localWorks(navigation?.owner??"demo"));}catch{setLocalList([]);setMessage("작업 목록을 읽지 못했습니다.");}
+    }
     panel.showModal();
     setFound(null);
     if (editor && !notes) setNotes(editor.initialNotes);
@@ -293,10 +306,10 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
   const canAssign = !!editor && !!work && work.owner === session?.user?.id && !work.assignee;
 
   return <>
-    {editor && <button type="button" className="btn" onClick={launchDialog}><FolderSearch size={16}/> {work?.number ?? "팀 작업 저장·검색"}</button>}
+    {editor && <button type="button" className="btn" onClick={launchDialog}><FolderSearch size={16}/> {demo?"내 작업 · 저장":work?.number ?? "팀 작업 저장·검색"}</button>}
     <dialog ref={dialog} className="team-work-dialog" aria-labelledby={dialogTitle} onCancel={event => { if (busy) event.preventDefault(); }}>
       <div className="handoff-heading">
-        <h2 id={dialogTitle}>{demo ? "샘플 서비스 체험" : session?.user ? "팀 작업 저장·검색" : "개인 로그인 · 작업 검색"}</h2>
+        <h2 id={dialogTitle}>{demo ? "내 작업" : session?.user ? "팀 작업 저장·검색" : "개인 로그인 · 작업 검색"}</h2>
         <div className="handoff-tools">
           {!demo && !session?.user && (mode !== "login" || sampleStep) && <button type="button" className="btn" disabled={busy} onClick={() => {
             if (sampleStep === "password") setSampleStep("sent");
@@ -308,9 +321,19 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
         </div>
       </div>
       {demo ? <>
-        <p>샘플 이용자로 로그인했어요. 이 브라우저에서 예시 자료를 찾아보고 디자인을 편집할 수 있어요.</p>
-        <p>실제 작업번호 검색, 팀 저장과 알림은 개인 계정 연결 후 사용할 수 있어요.</p>
-        <button type="button" className="btn" onClick={() => { dialog.current?.close(); account?.setDemo(false); }}>샘플 체험 종료</button>
+        <p>샘플 작업은 이 탭에만 저장됩니다. 탭을 닫으면 사라지며 실제 요청과 알림은 발송되지 않습니다.</p>
+        {editor && <form onSubmit={e=>{e.preventDefault();editor.saveHere?.(localName,false);dialog.current?.close()}}>
+          <label>작업명<input maxLength={80} value={localName} placeholder="비워 두면 작업번호로 저장" onChange={e=>setLocalName(e.target.value)}/></label>
+          <div className="handoff-tools"><button className="btn btn-primary" disabled={editor.disabled}>현재 작업 저장</button>
+          {editor.local && <button className="btn" type="button" disabled={editor.disabled} onClick={()=>{editor.saveHere?.(localName+" 복사본",true);dialog.current?.close()}}>복사본 저장</button>}</div></form>}
+        <div className="work-filter"><input aria-label="내 작업 검색" placeholder="작업명, 번호, 담당자 검색" value={query} onChange={e=>setQuery(e.target.value)}/>
+        <select aria-label="진행 상태" value={phaseFilter} onChange={e=>setPhaseFilter(e.target.value)}><option value="">전체 상태</option>{Object.entries(phases).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+        {message && <p role="alert">{message}</p>}
+        {!matching.length && <p>{localList.length?"조건에 맞는 작업이 없습니다.":"교안이나 2차 디자인에서 ‘내 작업 · 저장’을 눌러 초안을 보관하세요."}</p>}
+        {matching.map(item=><button key={item.number} className="asset-file-link" onClick={()=>{
+          if(!window.confirm("저장하지 않은 편집 내용이 바뀔 수 있습니다. 이 작업을 여시겠어요?"))return;
+          dialog.current?.close();navigation?.open(item);
+        }}><strong>{item.title} · {phases[item.phase]}</strong><br/>{item.number} · v{item.revision} · {item.assignee??"직접 제작"}<br/>{item.updated}</button>)}
       </> : !session?.user && (sampleStep ?
         <SampleVerification mode={mode} step={sampleStep} onStep={setSampleStep} onComplete={() => {
           dialog.current?.close();
@@ -318,7 +341,7 @@ export function TeamWorkPanel<T>(props: EditorWorkPanel<T> | { kind?: never; lau
           account?.setDemo(true);
         }}/> :
         <AccountForm key={mode} mode={mode} setMode={setMode} busy={busy} available={!!session} run={run}
-          onLogin={setSession} onMessage={setMessage} onSample={() => setSampleStep("ready")} onRetry={() => void refreshSession()}/>)}
+          onLogin={value=>{setSession(value);if(value.user)dialog.current?.close()}} onMessage={setMessage} onSample={() => setSampleStep("ready")} onRetry={() => void refreshSession()}/>)}
       {!demo && session?.user && <>
         <div className="handoff-heading"><strong>{session.user.name} · {teamRoleLabel[session.user.role]}</strong><button className="btn" type="button" disabled={busy} onClick={() => void run(async () => {
           setSession(await teamRequest<Session>({ action: "logout" }));

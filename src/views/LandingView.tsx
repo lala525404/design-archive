@@ -17,7 +17,7 @@ interface Props {
   canUpload?: boolean;
   onOpenTeamWork?: () => void;
   onOpenSecondaryDesign?: () => void;
-  serviceLocked?: boolean;
+  serviceLocked?: boolean; deferToRouter?: boolean;
 }
 
 /**
@@ -34,11 +34,11 @@ export function LandingView({
   canUpload = true,
   onOpenTeamWork,
   onOpenSecondaryDesign,
-  serviceLocked = false,
+  serviceLocked = false, deferToRouter = false,
 }: Props) {
   const [query, setQuery] = useState("");
   const useService = (action: () => void) => {
-    if (serviceLocked) onOpenTeamWork?.();
+    if (serviceLocked && !deferToRouter) onOpenTeamWork?.();
     else action();
   };
 
@@ -127,7 +127,7 @@ export function LandingView({
                 <input
                   value={serviceLocked ? "" : query}
                   readOnly={serviceLocked}
-                  onClick={serviceLocked ? onOpenTeamWork : undefined}
+                  onClick={serviceLocked ? () => useService(()=>onSearch("")) : undefined}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={serviceLocked ? "로그인 후 아카이브 검색" : "프로젝트, 작업 유형, 디자이너로 검색"}
                   aria-label="디자인 자산 검색"

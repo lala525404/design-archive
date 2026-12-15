@@ -21,6 +21,8 @@ export function LicenseManagementView({
   onBack,
   onSelectAsset,
 }: Props) {
+  const [selected, select] = useState<SandollFontItem | null>(null);
+  const files = (id:string) => assets.filter(asset=>asset.fontIds?.includes(id));
   const [filter, setFilter] = useState("all"),
     [query, setQuery] = useState(""),
     [request, setRequest] = useState<SandollFontItem | null>(null),
@@ -84,7 +86,7 @@ export function LicenseManagementView({
       </div>
       <div className="font-list">
         {filtered.map((font) => (
-          <details className="font-row" key={font.id}>
+          <div className="font-entry" key={font.id}><details className="font-row">
             <summary>
               <span className="font-name">
                 <strong>{font.fontName}</strong>
@@ -93,8 +95,7 @@ export function LicenseManagementView({
               <Status value={font.status} />
               <span className="font-date">{font.validUntil}</span>
               <span className="expand-label">
-                상세 보기
-                <ArrowUpRight size={15} />
+                계약 정보
               </span>
             </summary>
             <div className="font-details">
@@ -115,8 +116,8 @@ export function LicenseManagementView({
                   <dd>{font.allowedAccounts.join(", ")}</dd>
                 </div>
                 <div>
-                  <dt>적용 작업</dt>
-                  <dd>{font.recentAssetsCount}건</dd>
+                  <dt>연결 파일</dt>
+                  <dd>{files(font.id).length}건</dd>
                 </div>
                 <div>
                   <dt>유효 기간</dt>
@@ -131,11 +132,11 @@ export function LicenseManagementView({
                     setFeedback("");
                   }}
                 >
-                  갱신 신청
+                  갱신 신청서 복사 안내
                 </button>
               </div>
             </div>
-          </details>
+          </details><button type="button" className="font-files" onClick={()=>select(font)} aria-label={font.fontName+" 사용 파일 상세 보기"}>상세 보기 <ArrowUpRight size={15}/></button></div>
         ))}
         {!filtered.length && (
           <div className="empty-state">
@@ -152,6 +153,11 @@ export function LicenseManagementView({
           </div>
         )}
       </div>
+      {selected && <Modal label="사용 파일 상세" onClose={()=>select(null)}>
+        <div className="handoff-heading"><h2>{selected.fontName} 사용 파일 {files(selected.id).length}건</h2><button className="btn" onClick={()=>select(null)}>닫기</button></div>
+        {!files(selected.id).length && <p>조회 가능한 파일에 이 서체를 연결한 기록이 없습니다.</p>}
+        {files(selected.id).map(a=><button key={a.id} className="asset-file-link" onClick={()=>onSelectAsset(a.id)}><strong>{a.fileName || a.title}</strong><br/>{a.project} · {a.type} · {a.id} ↗</button>)}
+      </Modal>}
       {request && (
         <Modal onClose={() => setRequest(null)} label="갱신 신청 안내">
           <div className="section-heading">

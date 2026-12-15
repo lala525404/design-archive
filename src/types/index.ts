@@ -29,6 +29,8 @@ export interface VersionEntry {
 }
 
 export interface DesignAsset {
+  createdBy?: string;
+  fontIds?: string[];
   id: string;
   title: string;
   /** NAS 최상위 분류 폴더, 예: 05_평생 */

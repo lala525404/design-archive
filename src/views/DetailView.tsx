@@ -218,7 +218,7 @@ export function DetailView({
               }
             >
               <Download size={15} />
-              원본 다운로드
+              원본 다운로드 안내
             </button>
             {userRole !== "user" && (
               <button

@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
+import { INITIAL_SAN_DOLL_FONTS } from "../data/sampleAssets";
 import type { DesignAsset } from "../types";
 import { catalogLabel, catalogOptions, recordedBytes, useArchiveCatalog } from "../lib/archiveCatalog";
 import { assetSourceUrl } from "../lib/assetLinks";
@@ -66,6 +67,12 @@ export function AdminAssetEdit({ asset, onSave, onClose }: {
           change("tools", event.target.checked ? [...draft.tools, tool] : draft.tools.filter(value => value !== tool))}/>
         {catalogLabel(catalog, "tools", tool)}
       </label>)}</fieldset>
+      <fieldset className="archive-edit-tools"><legend>사용한 서체</legend>{INITIAL_SAN_DOLL_FONTS.map(font=><label key={font.id}>
+        <input type="checkbox" checked={draft.fontIds?.includes(font.id) ?? false} onChange={event=>{
+          const ids=draft.fontIds ?? [];
+          change("fontIds",event.target.checked?[...ids,font.id]:ids.filter(id=>id!==font.id));
+          if(event.target.checked) change("hasSandoll",true);
+        }}/>{font.fontName}</label>)}</fieldset>
       <label>사용 URL<textarea value={urls} maxLength={6000} rows={2} onChange={event => setUrls(event.target.value)}/></label>
       {error && <p role="alert">{error}</p>}
       <button type="submit" className="btn btn-primary">수정 저장</button>

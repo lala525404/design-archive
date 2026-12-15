@@ -77,6 +77,7 @@ function make(seed: Seed): DesignAsset {
   const hasSandoll = f.resources.includes('산돌');
   return {
     id: seed.id,
+    fontIds: ({"asset-6":["font-3"],"asset-11":["font-1"],"asset-12":["font-2"]} as Record<string,string[]>)[seed.id],
     title: seed.title,
     service: seed.service,
     project: f.name,
@@ -625,3 +626,4 @@ export const INITIAL_NAMING_RULE: NamingRuleConfig = {
   versionFormat: 'vNN',
   extension: '.png',
 };
+

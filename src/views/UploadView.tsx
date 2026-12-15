@@ -49,7 +49,7 @@ export interface UploadResult {
 interface UploadViewProps {
   assets?: DesignAsset[];
   onBack: () => void;
-  allowedDepartments?: string[];
+  preferredDesigner?: string; allowedDepartments?: string[];
   canEdit?: boolean;
   management?: ManagementSettings;
   onSubmit: (result: UploadResult) => void;
@@ -194,7 +194,7 @@ const CHECK_RESOURCES = ["AI"];
 export const UploadView: React.FC<UploadViewProps> = ({
   assets = [],
   onBack,
-  allowedDepartments,
+  preferredDesigner, allowedDepartments,
   canEdit = true,
   management,
   onSubmit,
@@ -206,7 +206,7 @@ export const UploadView: React.FC<UploadViewProps> = ({
   const activeTypes = typeOptions.map(entry => entry.id);
   const activeDesigners = catalogOptions(catalog, "designers", "active");
   const canRegisterDepartment = (id: string) => !allowedDepartments?.length || allowedDepartments.includes(id);
-  const defaultDesigner = activeDesigners.find(entry => entry.id === CURRENT_DESIGNER)?.id ?? activeDesigners[0]?.id ?? "";
+  const defaultDesigner = activeDesigners.find(entry => entry.label === (preferredDesigner ?? CURRENT_DESIGNER))?.id ?? activeDesigners[0]?.id ?? "";
   const reviseTarget = reviseAssetId ? assets.find((a) => a.id === reviseAssetId) : undefined;
   const isRevision = Boolean(reviseTarget);
   const presetProject = presetFolder

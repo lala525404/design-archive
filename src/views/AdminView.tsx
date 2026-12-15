@@ -11,7 +11,7 @@ type Props = {
   reminderDays?: number;
   onReview?: () => void;
   onBack: () => void;
-  onNavigate: (view: "admin-assets" | "admin-settings" | "license" | "naming") => void;
+  onNavigate: (view: "admin-assets" | "admin-settings" | "license" | "naming" | "browse") => void;
   onSelectAsset: (id: string) => void;
 };
 
@@ -29,14 +29,14 @@ export function AdminView({ assets, onBack, onNavigate, onSelectAsset, reminderD
   return <main className="page-shell archive-admin">
     <PageTitle title="관리자 페이지" subtitle="샘플 자산의 등록 현황을 확인하고 관리 화면으로 이동하세요." onBack={onBack}/>
     <dl className="archive-admin-summary" aria-label="아카이브 현황">
-      <div><FolderOpen size={18} aria-hidden="true"/><dt>프로젝트</dt><dd>{projects}건</dd></div>
-      <div><Files size={18} aria-hidden="true"/><dt>등록 자산</dt><dd>{assets.length}건<WeeklyAssetChart assets={assets}/></dd></div>
-      <div><FileCheck2 size={18} aria-hidden="true"/><dt>라이선스 확인 필요</dt><dd>{needsReview}건</dd></div>
+      <div><FolderOpen size={18} aria-hidden="true"/><dt><button className="metric-link" onClick={()=>onNavigate("browse")}>프로젝트 ↗</button></dt><dd>{projects}건</dd></div>
+      <div><Files size={18} aria-hidden="true"/><dt><button className="metric-link" onClick={()=>onNavigate("admin-assets")}>등록 자산 ↗</button></dt><dd>{assets.length}건<WeeklyAssetChart assets={assets}/></dd></div>
+      <div><FileCheck2 size={18} aria-hidden="true"/><dt><button className="metric-link" onClick={onReview ?? (()=>onNavigate("admin-settings"))}>자산 라이선스 확인 필요 ↗</button></dt><dd>{needsReview}건</dd></div>
     </dl>
     <section className="archive-admin-links" aria-label="관리 도구">
       <button type="button" onClick={() => onNavigate("admin-settings")}><Settings2 size={18} aria-hidden="true"/> 관리 설정 <ArrowUpRight size={16} aria-hidden="true"/></button>
       <button type="button" onClick={() => onNavigate("admin-assets")}><Files size={18} aria-hidden="true"/> 자산 관리 <ArrowUpRight size={16} aria-hidden="true"/></button>
-      <button type="button" onClick={onReview ?? (() => onNavigate("license"))}><FileCheck2 size={18} aria-hidden="true"/> 라이선스 검토함 <ArrowUpRight size={16} aria-hidden="true"/></button>
+      <button type="button" onClick={()=>onNavigate("license")}><FileCheck2 size={18} aria-hidden="true"/> 라이선스 검토함 <ArrowUpRight size={16} aria-hidden="true"/></button>
       <button type="button" onClick={() => onNavigate("naming")}><Tags size={18} aria-hidden="true"/> 네이밍 규칙 <ArrowUpRight size={16} aria-hidden="true"/></button>
     </section>
     <section className="archive-admin-recent" aria-labelledby="archive-admin-recent-title">

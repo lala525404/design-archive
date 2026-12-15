@@ -3,6 +3,7 @@ import React, { useEffect, useRef } from "react";
 import { X, ArrowUpRight } from "lucide-react";
 import { UserRole } from "../types";
 interface Props {
+  sampleMode?: boolean;
   isOpen: boolean;
   onClose: () => void;
   currentRole: UserRole;
@@ -13,20 +14,20 @@ interface Props {
   onNavigate: (
     v: "landing" | "search" | "browse" | "journal" | "guide" | "upload" | "prompt" | "license" | "naming" | "admin" | "profile",
   ) => void;
-  myUploadsCount: number;
+  myUploadsCount: number; onMyUploads?:()=>void;
   onOpenTeamWork?: () => void;
   onOpenTool?: (tool: "course" | "design") => void;
 }
 export function NavigationDrawer({
   isOpen,
   onClose,
-  currentRole,
+  sampleMode = true, currentRole,
   canOpenAdmin = false,
   canUpload = currentRole !== "user",
   previewName,
   onRoleChange,
   onNavigate,
-  myUploadsCount,
+  myUploadsCount, onMyUploads,
   onOpenTool,
   onOpenTeamWork,
 }: Props) {
@@ -81,11 +82,11 @@ export function NavigationDrawer({
               <ArrowUpRight size={20} />
             </button>
           ))}
-          {onOpenTeamWork && <button type="button" onClick={() => { onClose(); onOpenTeamWork(); }}>팀 작업 저장·검색 <ArrowUpRight size={20}/></button>}
+          {onOpenTeamWork && <button type="button" onClick={() => { onClose(); onOpenTeamWork(); }}>{sampleMode ? "내 작업" : "팀 작업 저장·검색"} <ArrowUpRight size={20}/></button>}
           <div className="drawer-tool-group"><strong>제작 도구</strong><button type="button" onClick={() => { onOpenTool?.("course"); onClose(); }}>교안 만들기 <ArrowUpRight size={18}/></button><button type="button" onClick={() => { onOpenTool?.("design"); onClose(); }}>2차 디자인 만들기 <ArrowUpRight size={18}/></button></div>
         </nav>
         <div className="drawer-bottom">
-          <span>내가 등록한 작업 {myUploadsCount}개</span>
+          <button className="my-uploads" onClick={()=>{onClose();onMyUploads?.()}}>내가 등록한 작업 {myUploadsCount}개 ↗</button>
           <a
             className="drawer-lock"
             href="/__logout"
@@ -99,7 +100,7 @@ export function NavigationDrawer({
           >
             잠그기
           </a>
-          <details>
+          {sampleMode && <details>
             <summary>{previewName ? `${previewName} 권한 체험 중` : "체험용 사용자 모드"}</summary>
             <select
               aria-label="샘플 사용자 권한"
@@ -111,7 +112,7 @@ export function NavigationDrawer({
               <option value="designer">디자이너</option>
               <option value="admin">관리자</option>
             </select>
-          </details>
+          </details>}
         </div>
       </div>
     </dialog>

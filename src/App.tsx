@@ -16,7 +16,7 @@ import { LandingView } from "./views/LandingView";
 import { SearchView } from "./views/SearchView";
 import { DetailView } from "./views/DetailView";
 import { UploadView, UploadResult } from "./views/UploadView";
-import { CURRENT_DESIGNER } from "./lib/taxonomy";
+
 import { PromptStudioView } from "./views/PromptStudioView";
 import { SAMPLE_PAGE_COUNT, SampleJob, sampleProgressAt, showSampleJobIndicator } from "./views/CourseStudioView";
 import { LicenseManagementView } from "./views/LicenseManagementView";
@@ -31,7 +31,7 @@ import { projectKey } from "./lib/projects";
 import { NavigationDrawer } from "./components/NavigationDrawer";
 import { BottomNav } from "./components/BottomNav";
 import { ProfileSettings } from "./components/AccountProfile";
-import { Header, PageTitle, type AppView } from "./components/Chrome";
+import { Modal, Header, PageTitle, type AppView } from "./components/Chrome";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 
 type View = AppView;
@@ -104,7 +104,8 @@ function ArchiveApp() {
   const { assets: storedAssets, audit } = archive;
   const [catalog, setCatalog] = useState(createArchiveCatalog);
   const [fonts, setFonts] = useState<SandollFontItem[]>(INITIAL_SAN_DOLL_FONTS);
-  const [userRole, setUserRole] = useState<UserRole>("designer");
+  const [sampleRole, setUserRole] = useState<UserRole>("designer");
+  const userRole: UserRole = demo || !user ? sampleRole : user.role === "designer" ? "designer" : "user";
   const [previewAccountId, setPreviewAccountId] = useState("");
   const demoAccounts = demo ? managedDemoAccounts(management, catalog.designers) : [];
   const previewAccount = demoAccounts.find(account => account.id === previewAccountId);
@@ -114,7 +115,7 @@ function ArchiveApp() {
   const canEdit = access ? access.enabled && access.rights.view && access.rights.edit : userRole !== "user";
   const canReadDepartment = (id: string) => !access || !access.departments.length || access.departments.includes(id);
   const assets = !access ? storedAssets : storedAssets.filter(asset => access.enabled && access.rights.view && canReadDepartment(asset.service));
-  const canReuse = (asset: DesignAsset) => !demo || !management.restrictExpired || licenseReview(asset, management.reminderDays) !== "expired";
+  const canReuse = (asset: DesignAsset) => !management.restrictExpired || licenseReview(asset, management.reminderDays) !== "expired";
   const reusableAssets = assets.filter(canReuse);
   const view = signedIn && (!isAdminView(requestedView) || canOpenAdmin) && (requestedView !== "upload" || (canUpload && (!uploadPreset.reviseId || canEdit)))
     ? requestedView : "landing";
@@ -137,9 +138,10 @@ function ArchiveApp() {
   const [incomingWork, setIncomingWork] = useState<Work | null>(null);
   const [openToolDesignRequest, setOpenToolDesignRequest] = useState(0);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [usingDemo, setUsingDemo] = useState(demo);
-  if (usingDemo !== demo) {
-    setUsingDemo(demo);
+  const sessionKey = user?.id ?? (demo ? "demo" : "guest");
+  const [usingDemo, setUsingDemo] = useState(sessionKey);
+  if (usingDemo !== sessionKey) {
+    setUsingDemo(sessionKey);
     setArchive({ assets: INITIAL_ASSETS, audit: [] });
     setManagement(createManagementSettings());
     setCatalog(createArchiveCatalog());
@@ -150,18 +152,19 @@ function ArchiveApp() {
     setUserRole("designer");
     setPreviewAccountId("");
   }
-  const resumeSecondaryDesign = useRef(false);
+  const pending = useRef<Route | "menu" | "design" | null>(null);
   const openTeamWork = () => {
-    resumeSecondaryDesign.current = false;
+    pending.current = null;
     setOpenTeamWorkRequest(value => value + 1);
   };
   const openMenu = () => {
     if (signedIn) setIsDrawerOpen(true);
-    else openTeamWork();
+    else { openTeamWork(); pending.current = "menu"; }
   };
   useEffect(() => {
     if (signedIn) return;
     setIsDrawerOpen(false);
+    setShowUploads(false);
     setIncomingWork(null);
   }, [signedIn]);
   const [sampleJob, setSampleJob] = useState<SampleJob>({ status: "idle", startedAt: 0, progress: 0 });
@@ -216,7 +219,7 @@ function ArchiveApp() {
   const navigate = (r: Route, replace = false) => {
     if (isAdminView(r.view) && !canOpenAdmin && signedIn) return;
     if (!signedIn && r.view !== "landing") {
-      openTeamWork();
+      openTeamWork(); pending.current = r;
       return;
     }
     scrolls.current.set(idxRef.current, window.scrollY);
@@ -261,18 +264,24 @@ function ArchiveApp() {
   const openSecondaryDesign = () => {
     if (!signedIn) {
       openTeamWork();
-      resumeSecondaryDesign.current = true;
+      pending.current = "design";
       return;
     }
     setOpenToolDesignRequest(value => value + 1);
     if (view !== "prompt") setView("prompt");
   };
   useEffect(() => {
-    if (!demo || !resumeSecondaryDesign.current) return;
-    resumeSecondaryDesign.current = false;
+    if (!signedIn || !pending.current) return;
+    const next = pending.current;
+    pending.current = null;
+    if (next === "menu") return setIsDrawerOpen(true);
+    if (next !== "design") {
+      if (next.view === "upload" && !canUpload) return showToast("현재 계정에는 등록 권한이 없어요.");
+      return navigate(next);
+    }
     setOpenToolDesignRequest(value => value + 1);
     if (view !== "prompt") setView("prompt");
-  }, [demo]);
+  }, [signedIn]);
   const openTeamWorkItem = (work: Work) => {
     if (!signedIn) return;
     setIncomingWork({ ...work });
@@ -280,7 +289,7 @@ function ArchiveApp() {
   };
 
   const openUpload = (preset: { folder?: string; reviseId?: string } = {}) => {
-    if (signedIn && (!canUpload || (preset.reviseId && !canEdit))) return;
+    if (signedIn && (!canUpload || (preset.reviseId && !canEdit))) return showToast("현재 계정에 등록 또는 수정 권한이 없어요.");
     navigate({ view: "upload", folder: preset.folder, revise: preset.reviseId });
   };
 
@@ -361,17 +370,17 @@ function ArchiveApp() {
       showToast("이 본부에 자산을 등록할 수 없어요.");
       return;
     }
-    modifyAssets("자산 등록·버전 변경", updated, added);
+    modifyAssets("자산 등록·버전 변경", updated, added.map(asset=>({...asset,createdBy:identityKey})));
     const total = added.length + updated.length;
     const versionText = updated.length ? ` (새 버전 ${updated.length}개)` : "";
     if (total === 1) {
       const one = added[0] ?? updated[0];
       navigate({ view: "detail", id: one.id }, true);
-      showToast(`"${one.title}" ${one.version} 등록 완료`);
+      showToast(`"${one.title}" ${one.version} 등록 완료 · 새로고침 시 초기화`);
     } else {
       const first = added[0] ?? updated[0];
       navigate({ view: "project", key: projectKey(first) }, true);
-      showToast(`${project} 프로젝트 ${total}개 등록 완료${versionText}`);
+      showToast(`${project} 프로젝트 ${total}개 등록 완료 · 새로고침 시 초기화${versionText}`);
     }
   };
 
@@ -384,11 +393,11 @@ function ArchiveApp() {
   const handleUpdateAsset = (updated: DesignAsset) => {
     if (!canEdit || !assets.some(asset => asset.id === updated.id) || !canReadDepartment(updated.service)) return;
     modifyAssets("자산 정보 수정", [updated]);
-    showToast("수정 내용을 저장했어요.");
+    showToast("수정 사항을 적용했어요. 새로고침하면 초기화돼요.");
   };
 
   const handleRoleChange = (role: UserRole) => {
-    setPreviewAccountId("");
+    setIncomingWork(null); setPreviewAccountId("");
     setUserRole(role);
     const roleLabels = {
       user: "일반 사용자",
@@ -401,11 +410,13 @@ function ArchiveApp() {
   const currentSelectedAsset =
     assets.find((a) => a.id === selectedAssetId);
 
-  const myUploadsCount = assets.filter((a) => a.designer === CURRENT_DESIGNER).length;
+  const identityKey = user?.id ?? previewAccount?.id ?? "demo";
+  const [showUploads,setShowUploads]=useState(false);
+  const myUploads = assets.filter(a => a.createdBy ? a.createdBy === identityKey : !!previewAccount && "catalog-designer:"+a.designer === previewAccount.id);
 
   return (
     <ArchiveCatalogContext.Provider value={catalog}>
-    <TeamWorkNavigation.Provider value={{ incoming: incomingWork, open: openTeamWorkItem }}>
+    <TeamWorkNavigation.Provider value={{ incoming: incomingWork, open: openTeamWorkItem, owner:identityKey }}>
     <TeamWorkPanel launchRequest={openTeamWorkRequest}/>
     <div
       className={`app-shell ${view === "landing" ? "is-landing" : ""} min-h-screen bg-white text-[#1d1d1f] font-sans antialiased`}
@@ -438,7 +449,7 @@ function ArchiveApp() {
       {view === "landing" && (
         <LandingView
           assets={signedIn ? assets : INITIAL_ASSETS}
-          serviceLocked={!signedIn}
+          serviceLocked={!signedIn} deferToRouter
           onOpenSecondaryDesign={openSecondaryDesign}
           onSearch={handleSearch}
           onOpenMenu={openMenu}
@@ -498,7 +509,7 @@ function ArchiveApp() {
           posts={posts}
           assets={assets}
           postId={postId}
-          me={CURRENT_DESIGNER}
+          me={user?.name ?? previewAccount?.name ?? "샘플 이용자"}
           canWrite={canEdit}
           onOpen={(id) => navigate({ view: "journal", id })}
           onBack={() => goBack({ view: "journal" })}
@@ -560,13 +571,13 @@ function ArchiveApp() {
           onBack={() => goBack({ view: "landing" })}
           canEdit={canEdit}
           management={demo ? management : undefined}
-          allowedDepartments={access?.departments}
+          preferredDesigner={user?.name ?? previewAccount?.name} allowedDepartments={access?.departments}
           onSubmit={handleUploadSubmit}
         />
       )}
 
       {signedIn && <div hidden={view !== "prompt"}>
-        <PromptStudioView
+        <PromptStudioView key={identityKey}
           initialAsset={reusableAssets.find(asset => asset.id === promptAsset.id)}
           allAssets={reusableAssets}
           onBack={() => goBack({ view: "landing" })}
@@ -634,7 +645,7 @@ function ArchiveApp() {
           if (!canOpenAdmin || !account) return;
           setView("landing");
           setPreviewAccountId(id);
-          setUserRole(account.role);
+          setIncomingWork(null); setUserRole(account.role);
           showToast(`${account.name} 계정으로 미리 보는 중이에요.`);
         }}
         onAddType={name => {
@@ -658,6 +669,14 @@ function ArchiveApp() {
         <ProfileSettings onBack={() => goBack({ view: "landing" })}/>
       </main>}
 
+      {signedIn && showUploads && <Modal label="내가 등록한 작업" onClose={()=>setShowUploads(false)}>
+        <div className="handoff-heading"><h2>내가 등록한 작업 {myUploads.length}개</h2><button className="btn" onClick={()=>setShowUploads(false)}>닫기</button></div>
+        {!myUploads.length && <p>현재 계정으로 등록한 작업이 없습니다.</p>}
+        {myUploads.map(asset=><button key={asset.id} className="asset-file-link" onClick={()=>{setShowUploads(false);handleSelectAsset(asset.id)}}>
+          <strong>{asset.project} · {asset.title}</strong><br/>{asset.fileName} · {asset.uploadDate} ↗
+        </button>)}
+        {canUpload && <button className="btn btn-primary" onClick={()=>{setShowUploads(false);openUpload()}}>자산 등록</button>}
+      </Modal>}
       {/* Slide-out Navigation Drawer */}
       {signedIn && <NavigationDrawer
         isOpen={isDrawerOpen}
@@ -666,9 +685,9 @@ function ArchiveApp() {
         canUpload={canUpload}
         previewName={previewAccount?.name}
         canOpenAdmin={canOpenAdmin}
-        onRoleChange={handleRoleChange}
+        onRoleChange={handleRoleChange} sampleMode={demo}
         onNavigate={(newView) => (newView === "upload" ? openUpload() : setView(newView))}
-        myUploadsCount={myUploadsCount}
+        myUploadsCount={myUploads.length} onMyUploads={()=>setShowUploads(true)}
         onOpenTeamWork={openTeamWork}
         onOpenTool={(tool) => { if (tool === "course") setOpenCourseRequest(value => value + 1); else setOpenToolDesignRequest(value => value + 1); if (view !== "prompt") setView("prompt"); }}
       />}
