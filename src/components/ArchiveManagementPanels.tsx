@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Plus } from "lucide-react";
 import { AdminAssetEdit } from "./AdminAssetEdit";
 import { catalogLabel, catalogOptions, capacityLabel, recordedBytes, useArchiveCatalog } from "../lib/archiveCatalog";
 import { accountAccess, canRestoreEntry, describeChange, isDesignerDemoAccount, licenseReview, managedDemoAccounts, permissions, registrationFields, registrationPolicy, type AccessPolicy, type AuditEntry, type DemoAccount, type ManagementSettings } from "../lib/archiveManagement";
@@ -36,6 +37,7 @@ export function ArchiveManagementPanels({ panel, assets, settings, audit, onSett
   const [accountId, setAccountId] = useState(() => managedDemoAccounts(settings, catalog.designers)[0]?.id ?? "");
   const [registrationDesigner, setRegistrationDesigner] = useState("");
   const [accountName, setAccountName] = useState("");
+  const [accountError, setAccountError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [review, setReview] = useState<keyof typeof reviewLabels | "">("");
   const [editor, setEditor] = useState("");
@@ -165,31 +167,34 @@ export function ArchiveManagementPanels({ panel, assets, settings, audit, onSett
     };
     return <section className="archive-management-panel archive-access-panel">
       <div className="archive-access-heading">
-        <div>
-          <h2>계정·권한</h2>
-          <p>등록된 디자이너의 권한과 접근 본부를 설정해요.</p>
-        </div>
-        <details className="archive-access-add">
-          <summary className="btn">샘플 계정 추가</summary>
-          <form className="archive-settings-form" onSubmit={event => {
-            event.preventDefault();
-            const name = accountName.trim();
-            if (!name || accounts.some(account => account.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-              setFeedback("비어 있거나 이미 사용 중인 계정 이름이에요.");
-              return;
-            }
-            const id = crypto.randomUUID();
-            change("demoAccounts", [...draft.demoAccounts, { id, name, role }]);
-            setAccountId(id);
-            setAccountName("");
-            setFeedback("샘플 계정을 추가했어요. 권한을 확인하고 설정을 저장해 주세요.");
-          }}>
-            <label>새 샘플 계정 이름<input value={accountName} onChange={event => setAccountName(event.target.value)} maxLength={40} required/></label>
-            <button type="submit" className="btn">계정 추가</button>
-          </form>
-        </details>
+        <h2>계정·권한</h2>
+        <p>등록된 디자이너의 권한과 접근 본부를 설정해요.</p>
       </div>
-      {feedback && <p role="status">{feedback}</p>}
+      <form className="archive-account-add" aria-label="계정 추가" onSubmit={event => {
+        event.preventDefault();
+        const name = accountName.trim();
+        if (!name || accounts.some(account => account.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+          setFeedback("");
+          setAccountError(name ? "이미 사용 중인 계정 이름이에요." : "계정 이름을 입력해 주세요.");
+          return;
+        }
+        const id = crypto.randomUUID();
+        change("demoAccounts", [...draft.demoAccounts, { id, name, role }]);
+        setAccountId(id);
+        setAccountName("");
+        setAccountError("");
+        setFeedback("계정을 추가했어요. 권한을 확인하고 설정을 저장해 주세요.");
+      }}>
+        <input aria-label="계정 이름" placeholder="계정 이름" value={accountName} maxLength={40} required
+          aria-invalid={!!accountError} onChange={event => {
+            setAccountName(event.target.value);
+            setAccountError("");
+            setFeedback("");
+          }}/>
+        <button type="submit" className="btn"><Plus size={15} aria-hidden="true"/>계정 추가</button>
+        {accountError && <p role="alert">{accountError}</p>}
+        {feedback && <p role="status">{feedback}</p>}
+      </form>
       <form className="archive-management-form archive-access-form"
         onSubmit={event => { event.preventDefault(); save(["access", "demoAccounts"]); }}>
         <div className="archive-access-fields">
@@ -198,7 +203,7 @@ export function ArchiveManagementPanels({ panel, assets, settings, audit, onSett
             <optgroup label="등록된 업로더·디자이너">
               {accounts.filter(account => isDesignerDemoAccount(account.id)).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
             </optgroup>
-            <optgroup label="기타 샘플 계정">
+            <optgroup label="기타 계정">
               {accounts.filter(account => !isDesignerDemoAccount(account.id)).map(account => <option key={account.id} value={account.id}>{account.name}</option>)}
             </optgroup>
           </select></label>
