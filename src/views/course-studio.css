@@ -210,3 +210,62 @@
 .course-table-fill strong { color: #246bfd; }
 
 .course-slide-table { background: transparent; }
+
+/* One frame per document. The font wrapper must not shrink-wrap the title. */
+.course-studio .course-frame {
+  width: min(100%, calc(48dvh * var(--page-ratio)));
+  min-width: 0;
+  margin-inline: auto;
+}
+.course-studio .course-design-stage .course-frame {
+  width: min(100%, calc(35dvh * var(--page-ratio)));
+}
+.workspace-expanded.course-studio .course-frame.course-frame {
+  width: min(100%, calc(max(160px, 100dvh - 340px) * var(--page-ratio)));
+}
+.course-studio .course-frame > .course-preview.course-preview {
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: var(--page-ratio);
+  margin: 0;
+  box-sizing: border-box;
+  contain: size;
+  flex: none;
+}
+.course-frame .course-preview[data-manuscript] {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  background: white;
+}
+.course-frame [data-manuscript] .course-preview-inner {
+  padding: 5% 6%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+.course-frame [data-manuscript] .course-preview-inner h3 {
+  font-size: 1.6em;
+  white-space: pre-wrap;
+  margin: .45em 0;
+  overflow-wrap: anywhere;
+}
+.course-frame [data-manuscript] .course-preview-inner p {
+  font-size: 1em;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.course-frame [data-manuscript] .course-preview-line {margin-bottom: .75em}
+.manuscript-status {display:block;color:#526175;font-size:12px;line-height:1.5;margin-top:6px}
+.manuscript-status strong {display:none}
+[data-overflow="true"] + .manuscript-status strong {display:inline;color:#945200}
+
+.course-studio .course-design-stage .course-preview-panel:has(.course-frame) {
+  flex-shrink: 0;
+}
+.course-studio .course-design-stage:has(.course-frame) {
+  overflow-y: auto;
+}
+.course-studio .review-work { min-width: 0; }

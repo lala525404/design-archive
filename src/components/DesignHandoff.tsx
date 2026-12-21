@@ -8,8 +8,11 @@ import { ArrowRight, Check, ClipboardList, Send, X } from "lucide-react";
 type Revision<T> = { label: string; snapshot: T };
 
 
-export function DesignHandoff<T>({ children, kind, takeSnapshot, restoreSnapshot, enterEditor, initialNotes, disabled = false }: {
-  children: React.ReactNode | ((requestButton: React.ReactElement) => React.ReactNode);
+export function DesignHandoff<T>({ children, kind, takeSnapshot, restoreSnapshot, enterEditor, initialNotes, preparing, prepare, styleDraft, disabled = false }: {
+  preparing?: boolean;
+  prepare?: () => boolean;
+  styleDraft?: () => void;
+  children: React.ReactNode | ((nextButton: React.ReactElement) => React.ReactNode);
   kind: "course" | "design";
   takeSnapshot: () => T;
   restoreSnapshot: (snapshot: T) => void;
@@ -74,25 +77,49 @@ export function DesignHandoff<T>({ children, kind, takeSnapshot, restoreSnapshot
     } else saveVersion("최종본");
     setPhase("approved");
   };
-  const requestButton = <button className="btn btn-primary" type="button" disabled={disabled} onClick={toggle} aria-expanded={panel} aria-controls={panelId}>{phase === "draft" ? <Send size={15}/> : <ClipboardList size={15}/>} {phase === "draft" ? "디자인 요청" : "요청 내역"}</button>;
+  const chooser = useRef<HTMLDialogElement>(null);
+  const choiceTitle = useId();
+  const nextButton = <button type="button" className="btn btn-primary" style={{width:"100%",justifyContent:"center"}} disabled={disabled} onClick={() => {
+    if (prepare && !prepare()) return;
+    setPanel(false);
+    chooser.current?.showModal();
+  }}>다음 · 제작 방식 선택 →</button>;
+  const requestButton = <button className="btn" type="button" disabled={disabled} onClick={toggle} aria-expanded={panel} aria-controls={panelId}>{phase === "draft" ? <Send size={15}/> : <ClipboardList size={15}/>} {phase === "draft" ? "디자이너 도움 요청" : "요청 내역"}</button>;
   return <>
+    <dialog ref={chooser} aria-labelledby={choiceTitle} style={{border:0,borderRadius:18,padding:24,width:"min(460px, 92vw)",margin:"auto",boxShadow:"0 12px 64px #142b5240"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+        <h2 id={choiceTitle} style={{fontSize:20}}>제작 방식 선택</h2>
+        <button type="button" className="btn" onClick={()=>chooser.current?.close()}>닫기</button>
+      </div>
+      <div style={{display:"grid",gap:10,marginTop:18}}>
+        <button type="button" className="btn btn-primary" disabled={disabled} onClick={()=>{chooser.current?.close();enterEditor()}}>직접 편집하기</button>
+        <div style={{padding:14,background:"#f4f7fb",borderRadius:12}}>
+          <strong>AI 스타일 적용 후 편집 · 연결 준비 중</strong>
+          <p style={{fontSize:13,margin:"8px 0"}}>{styleDraft ? "지금은 선택한 레퍼런스의 색상만 적용할 수 있어요." : "등록 색상이 있는 레퍼런스를 선택하면 색상을 적용해 편집할 수 있어요."}</p>
+          {styleDraft && <button className="btn" type="button" disabled={disabled} onClick={()=>{chooser.current?.close();styleDraft();enterEditor()}}>참고 색상 적용 후 편집</button>}
+        </div>
+        <button type="button" className="btn" disabled={disabled} onClick={()=>{chooser.current?.close();toggle()}}>{phase==="draft" ? "디자이너 도움 요청서 작성" : "요청 내역 확인"}</button>
+        <small>{phase==="draft" ? "담당자와 요청 내용을 확인한 뒤에만 요청이 접수됩니다." : "이미 진행 중이거나 확정된 작업입니다."}</small>
+      </div>
+    </dialog>
     <div className="handoff-toolbar">
       <span className="handoff-status" role="status">{phases[phase]}</span>
       <span className="handoff-tools">
         <TeamWorkPanel local={saved} saveHere={store} kind={kind} takeSnapshot={takeSnapshot} restoreSnapshot={restoreSnapshot} enterEditor={enterEditor} initialNotes={initialNotes} disabled={disabled}/>
-        {phase === "draft" && <button className="btn" type="button" disabled={disabled} onClick={approve}><Check size={15}/> 직접 확정</button>}
-        {requestButton}
+        {!preparing && phase === "draft" && <button className="btn" type="button" disabled={disabled} onClick={() => {if(window.confirm("현재 편집본을 최종 확정할까요?")) approve()}}><Check size={15}/> 직접 확정</button>}
+        {(!preparing || phase !== "draft") && requestButton}
       </span>
     </div>
     {demo && notice && <small role="status">{notice}</small>}
     <div className={`handoff-layout${panel ? " handoff-layout-open" : ""}`}>
-      <div className="handoff-editor">{typeof children === "function" ? children(requestButton) : children}</div>
+      <div className="handoff-editor">{typeof children === "function" ? children(nextButton) : children}</div>
       <aside id={panelId} className="handoff-panel" aria-label={phase === "draft" ? "디자인 요청" : "디자인 요청 내역"} hidden={!panel}>
         <div className="handoff-heading"><h2 ref={panelHeading} tabIndex={-1}>{phase === "draft" ? "디자인 요청" : "디자인 요청 내역"}</h2><button type="button" aria-label="요청 패널 닫기" onClick={() => setPanel(false)}><X size={18}/></button></div>
         <p className="handoff-note">이 브라우저에서 체험하는 흐름입니다. 다른 계정에는 전달되지 않아요.</p>
         {phase === "draft" ? <form onSubmit={event => {
           event.preventDefault();
           if (!designer || !notes.trim() || disabled) return;
+          if (!window.confirm(designer + " 담당자로 샘플 요청을 등록할까요? 실제 알림은 발송되지 않습니다.\n\n" + notes.trim())) return;
           saveVersion("기획 초안");
           setPhase("requested");
         }}>

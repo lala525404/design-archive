@@ -14,14 +14,14 @@ type SlideVariant = "cover" | "contents" | "section" | "body" | "table";
 const COURSE_PREVIEW_GUIDE = [
   { title: "교안 파일 선택", description: "왼쪽 ‘교안’에서 기획 교안을 선택하세요. 파일에서 읽은 텍스트를 미리보기에서 확인할 수 있어요." },
   { title: "참고 디자인 고르기", description: "‘참고’에서 아카이브 작업을 최대 3개까지 선택할 수 있어요." },
-  { title: "원하는 방향 적기", description: "‘요청’에서 반영할 점과 제외할 점을 적어요. 샘플 버튼으로 화면 흐름도 살펴볼 수 있습니다." },
+  { title: "원하는 방향 적기", description: "‘방향’에서 반영할 점과 제외할 점을 적어요. 샘플 버튼으로 화면 흐름도 살펴볼 수 있습니다." },
 ];
 const COURSE_REVIEW_GUIDE = [
   { title: "수정할 페이지 선택", description: "왼쪽 목록에서 페이지를 선택하면 가운데에서 내용을 확인할 수 있어요." },
   { title: "화면에서 바로 수정", description: "제목, 본문 또는 표의 셀을 눌러 수정하세요." },
   { title: "페이지 추가와 저장", description: "페이지 추가에서 구성을 고를 수 있어요. 인쇄 화면을 통해 PDF로 저장할 수 있습니다." },
 ];
-type Slide = { id: number; title: string; body: string; layout: "basic" | "split" | "reference"; variant?: SlideVariant; table?: string[][]; tableHeaderColor?: string; tableHeaderOpacity?: number; tableBodyColor?: string; tableBodyOpacity?: number };
+type Slide = { sourceAspect?: number; id: number; title: string; body: string; layout: "basic" | "split" | "reference"; variant?: SlideVariant; table?: string[][]; tableHeaderColor?: string; tableHeaderOpacity?: number; tableBodyColor?: string; tableBodyOpacity?: number };
 const makeSlide = (id: number): Slide => ({ id, title: "", body: "", layout: "basic" });
 export const SAMPLE_PAGE_COUNT = 5;
 export const slideTemplates: { variant: SlideVariant; label: string; description: string }[] = [
@@ -68,7 +68,39 @@ export function tableCellBackground(slide: Slide, header: boolean): string {
 }
 
 export function CourseSlidePreview({ slide, pageNumber, editable = false, onUpdate, palette }: { palette?: CoursePalette; slide: Slide; pageNumber: number; editable?: boolean; onUpdate?: (patch: Partial<Slide>) => void }) {
-  return <div className={courseSlideClassName(palette ? { ...slide, layout: "reference", variant: slide.variant || "body" } : slide)} style={palette ? { "--course-ref-bg": palette.background, "--course-ref-accent": palette.accent, "--course-ref-ink": palette.ink } as React.CSSProperties : undefined}>
+  const pageRef = useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const page = pageRef.current;
+    if (!page || !slide.sourceAspect || palette) return;
+    const inner = page.querySelector<HTMLElement>(".course-preview-inner")!;
+    const fit = () => {
+      if (!page.clientWidth || !page.clientHeight) return;
+      // Only shrink type, never resize the page to match its contents.
+      let lo = 11, hi = Math.max(lo, Math.min(26, page.clientWidth / 37));
+      for (let step = 0; step < 8; step++) {
+        const mid = (lo + hi) / 2;
+        inner.style.fontSize = mid + "px";
+        if (inner.scrollHeight > page.clientHeight || inner.scrollWidth > page.clientWidth) hi = mid;
+        else lo = mid;
+      }
+      inner.style.fontSize = lo + "px";
+      page.dataset.overflow = String(inner.scrollHeight > page.clientHeight + 1);
+    };
+
+    const observer = new ResizeObserver(fit);
+    observer.observe(page);
+    page.addEventListener("input", fit);
+    document.fonts.addEventListener("loadingdone", fit);
+    fit();
+    return () => {
+      observer.disconnect();
+      page.removeEventListener("input", fit);
+      document.fonts.removeEventListener("loadingdone", fit);
+      inner.style.removeProperty("font-size");
+      delete page.dataset.overflow;
+    };
+  }, [slide.id, slide.sourceAspect, slide.title, slide.body, palette]);
+  return <div key={slide.id} ref={pageRef} data-manuscript={slide.sourceAspect && !palette ? "true" : undefined} className={courseSlideClassName(palette ? { ...slide, layout: "reference", variant: slide.variant || "body" } : slide)} style={palette ? { "--course-ref-bg": palette.background, "--course-ref-accent": palette.accent, "--course-ref-ink": palette.ink } as React.CSSProperties : undefined}>
     <div className="course-preview-inner">
       <span>학습 교안 · {String(pageNumber).padStart(2, "0")}</span>
       {editable
@@ -138,10 +170,11 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
       setSampleSource(false);
       setSamplePreview(false);
       setSourceFile(file);
+      setPaletteReferenceId("");
       setSlides(content.map((page, index) => ({ ...page, id: index + 1, layout: "basic" })));
       setCurrentId(1);
       setManualStarted(true);
-      setOpenSection("reference");
+      setOpenSection(null);
     } catch (error) {
       if (request !== importRequest.current) return;
       const message = error instanceof Error && /[가-힣]/.test(error.message) ? error.message : "내용을 읽지 못했어요. 파일 형식이나 암호 설정을 확인해 주세요.";
@@ -222,7 +255,12 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
     setCurrentId(remaining[0].id);
   };
   const fontPicker = <><label className="course-font-picker">글꼴 <select aria-label="교안 글꼴" value={courseFont} onChange={event => { const family = event.target.value as FontFamily; setCourseFont(family); if (courseFontWeight !== null) setCourseFontWeight(nearestFontWeight(family, courseFontWeight)); }}>{FONT_OPTIONS.map(font => <option value={font.value} key={font.value}>{font.label}</option>)}</select></label><label className="course-font-picker">굵기 <select aria-label="교안 글자 굵기" value={courseFontWeight ?? "auto"} onChange={event => setCourseFontWeight(event.target.value === "auto" ? null : Number(event.target.value))}><option value="auto">기본 스타일</option>{fontWeights(courseFont).map(weight => <option value={weight} key={weight}>{WEIGHT_LABELS[weight]}</option>)}</select></label></>;
-  const slidePreview = (editable: boolean) => <div className={courseFontWeight === null ? undefined : "course-font-weight-override"} style={{fontFamily: fontStack(courseFont), "--course-font-weight": courseFontWeight ?? undefined} as React.CSSProperties}><CourseSlidePreview slide={current} pageNumber={slides.findIndex(s => s.id === current.id) + 1} editable={editable} onUpdate={update} palette={palette} /></div>;
+  const sourceAspect = slides.find(page => page.sourceAspect)?.sourceAspect || 16 / 9;
+  const slidePreview = (editable: boolean) => <div className={`course-frame${courseFontWeight === null ? "" : " course-font-weight-override"}`} style={{"--page-ratio":sourceAspect, fontFamily: fontStack(courseFont), "--course-font-weight": courseFontWeight ?? undefined} as React.CSSProperties}><CourseSlidePreview slide={current} pageNumber={slides.findIndex(s => s.id === current.id) + 1} editable={editable} onUpdate={update} palette={palette} />
+    {current.sourceAspect && !palette && <small className="manuscript-status">원고 보기 · 텍스트만 가져옵니다. 그림과 원본 배치는 포함되지 않습니다.
+      {!current.body.trim() && " 본문이 비어 있습니다. 원본을 확인하세요."}
+      <strong> 긴 원고는 화면 안에서 스크롤해 확인하세요.</strong></small>}
+  </div>;
   const print = async () => {
     const win = window.open("", "_blank");
     if (!win) { setPrintError("인쇄 창을 열지 못했어요. 브라우저의 팝업 차단을 해제해 주세요."); return; }
@@ -238,7 +276,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
       const text = slides.map(slide => `${slide.title} ${slide.body} ${(slide.table || []).flat().join(" ")}`).join(" ") + "학습 교안 제목을 입력해 주세요";
       fontCss = await embeddedFontCss((courseFontWeight === null ? [400, 700] : [courseFontWeight]).map(weight => ({family:courseFont, weight, text})));
     } catch { win.close(); setPrintError("글꼴을 불러오지 못했어요. 다시 시도해 주세요."); return; }
-    win.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>교안 미리보기</title><style>${fontCss}${courseFontWeight === null ? "" : `article :is(h1,p,span,div,th,td){font-weight:${courseFontWeight}!important}`}@page{size:landscape;margin:0}*{box-sizing:border-box}body{margin:0;font-family:${fontStack(courseFont)}}article{min-height:100vh;padding:7%;page-break-after:always;print-color-adjust:exact;-webkit-print-color-adjust:exact}article:last-child{page-break-after:auto}.kicker{font-size:15px;color:#246bfd;font-weight:700}h1{font-size:46px;margin:32px 0 24px;word-break:keep-all}.line{width:55px;height:5px;background:#246bfd;margin-bottom:35px}p{font-size:24px;line-height:1.7;white-space:pre-wrap;word-break:keep-all}.split{background:linear-gradient(90deg,#f4f7ff 36%,white 36%)}article.reference{padding:0}.reference-hero{position:relative;background:${palette?.background || "#6e9bf7"};color:${palette?.ink || "white"};padding:6% 7%;min-height:42vh}.reference-hero h1{position:relative;z-index:1;color:${palette?.ink || "white"};max-width:72%;font-size:54px}.reference-hero .kicker{color:${palette?.ink || "white"}}.reference-circle{position:absolute;right:8%;top:15%;width:120px;height:120px;border-radius:50%;background:${palette?.accent || "#f5cc55"}}.reference-body{padding:3% 7%}.reference-body p{font-size:22px;margin:0}.reference-chips{display:flex;gap:12px;margin-top:20px}.reference-chips i{width:54px;height:35px;border-radius:5px;background:${palette?.accent || "#f5cc55"}}.reference-chips i:nth-child(2){background:${palette?.background || "#6e9bf7"}}.reference-chips i:nth-child(3){background:#efeae4}.reference.cover,.reference.section{background:${palette?.background || "#6e9bf7"}}.reference.cover .reference-body,.reference.section .reference-body{background:${palette?.background || "#6e9bf7"};color:${palette?.ink || "white"}}table{border-collapse:collapse;width:100%;font-size:18px}th,td{border:1px solid #d4dbe5;text-align:left;padding:8px 12px}.reference.cover .reference-chips i:nth-child(2){background:white}</style></head><body>${pages}</body></html>`);
+    win.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>교안 미리보기</title><style>${fontCss}${courseFontWeight === null ? "" : `article :is(h1,p,span,div,th,td){font-weight:${courseFontWeight}!important}`}@page{size:landscape;margin:0}*{box-sizing:border-box}body{margin:0;font-family:${fontStack(courseFont)}}article{min-height:100vh;padding:7%;page-break-after:always;print-color-adjust:exact;-webkit-print-color-adjust:exact}article:last-child{page-break-after:auto}.kicker{font-size:15px;color:#246bfd;font-weight:700}h1{font-size:46px;margin:32px 0 24px;word-break:keep-all}.line{width:55px;height:5px;background:#246bfd;margin-bottom:35px}p{font-size:24px;line-height:1.7;white-space:pre-wrap;word-break:keep-all}.split{background:linear-gradient(90deg,#f4f7ff 36%,white 36%)}article.reference{padding:0}.reference-hero{position:relative;background:${palette?.background || "#6e9bf7"};color:${palette?.ink || "white"};padding:6% 7%;min-height:42vh}.reference-hero h1{position:relative;z-index:1;color:${palette?.ink || "white"};max-width:72%;font-size:54px}.reference-hero .kicker{color:${palette?.ink || "white"}}.reference-circle{position:absolute;right:8%;top:15%;width:120px;height:120px;border-radius:50%;background:${palette?.accent || "#f5cc55"}}.reference-body{padding:3% 7%}.reference-body p{font-size:22px;margin:0}.reference-chips{display:flex;gap:12px;margin-top:20px}.reference-chips i{width:54px;height:35px;border-radius:5px;background:${palette?.accent || "#f5cc55"}}.reference-chips i:nth-child(2){background:${palette?.background || "#6e9bf7"}}.reference-chips i:nth-child(3){background:#efeae4}.reference.cover,.reference.section{background:${palette?.background || "#6e9bf7"}}.reference.cover .reference-body,.reference.section .reference-body{background:${palette?.background || "#6e9bf7"};color:${palette?.ink || "white"}}table{border-collapse:collapse;width:100%;font-size:18px}th,td{border:1px solid #d4dbe5;text-align:left;padding:8px 12px}.reference.cover .reference-chips i:nth-child(2){background:white}h1,p,td,th{overflow-wrap:anywhere}h1{white-space:pre-wrap}</style></head><body>${pages}</body></html>`);
     win.document.close();
     await win.document.fonts.ready;
     win.focus();
@@ -259,12 +297,12 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
     <main className={`page-shell course-studio${workspace.expanded ? " workspace-expanded" : ""}`}>
       <div className="course-title-row">
       <span className="workspace-expanded-label">교안 작업 화면</span>
-      <PageTitle title={stage === "preview" ? "교안 만들기" : stage === "progress" ? "교안 제작 상태" : "교안 검토 · 내용 수정"} subtitle={stage === "preview" ? "기획 교안과 참고 디자인을 선택하고 디자인 방향을 확인해 보세요." : stage === "progress" ? "샘플 제작 흐름을 체험해 보세요." : "페이지를 선택하고 제목이나 내용을 직접 수정해 보세요."} onBack={stage === "preview" ? onBack : () => setStage("preview")} />
+      <PageTitle title={stage === "preview" ? "교안 만들기" : stage === "progress" ? "교안 제작 상태" : "교안 검토 · 내용 수정"} subtitle={stage === "preview" ? "원고를 확인하고 제작 방식을 선택하세요. 참고 디자인과 작업 방향은 선택 사항입니다." : stage === "progress" ? "샘플 제작 흐름을 체험해 보세요." : "페이지를 선택하고 제목이나 내용을 직접 수정해 보세요."} onBack={stage === "preview" ? onBack : () => setStage("preview")} />
         {stage === "preview" && <nav className="course-progress course-progress-top" aria-label="교안 제작 진행 단계">
           {([
             { key: "source", label: "교안", complete: Boolean(sourceFile || sampleSource) },
             { key: "reference", label: "참고", complete: referenceConfirmed && referenceIds.length > 0 },
-            { key: "direction", label: "요청", complete: directionConfirmed },
+            { key: "direction", label: "방향", complete: directionConfirmed },
           ] as const).map((step, index) => {
             const active = openSection === step.key;
             const status = active ? "현재 단계" : step.complete ? "완료" : "진행 전";
@@ -285,11 +323,15 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
         </nav>}
         <WorkspaceExpandButton expanded={workspace.expanded} onChange={workspace.setExpanded} buttonRef={workspace.toggleRef}/>
       </div>
-      <DesignHandoff kind="course" takeSnapshot={takeHandoffSnapshot} restoreSnapshot={restoreHandoffSnapshot}
+      <DesignHandoff kind="course" preparing={stage!=="review"}
+        styleDraft={selectedReferences.some(asset=>referencePalette(asset)) ? ()=>{
+          const choice = selectedReferences.find(asset=>asset.id===paletteReferenceId) ?? selectedReferences.find(asset=>referencePalette(asset));
+          if(choice) setPaletteReferenceId(choice.id);
+        } : undefined} takeSnapshot={takeHandoffSnapshot} restoreSnapshot={restoreHandoffSnapshot}
         enterEditor={() => { setManualStarted(true); setStage("review"); }}
         initialNotes={[instructions, exclusions && `제외할 점: ${exclusions}`].filter(Boolean).join("\n")}
         disabled={sourceBusy || stage === "progress"}>
-      {stage === "preview" ? <>
+      {nextButton => stage === "preview" ? <>
       <SampleNotice onClick={loadSample}/>
       <div className={`course-workspace course-editor-shell ${coursePanelOpen ? "" : "course-panel-collapsed"}`}>
 
@@ -331,11 +373,11 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
             </label>
             {sampleSource && <div className="sample-source"><strong>샘플 기획 내용</strong><p>고객 응대의 기본: 고객의 말을 끝까지 듣고 문의 내용을 정확히 확인한다. 고객 응대는 공감, 확인, 안내의 3단계로 진행한다.</p><small>사용 흐름을 보여주기 위한 예시 내용이며, 실제 업로드된 파일이 아닙니다.</small></div>}
             {sourceFile && <div className="source-file"><FileText size={16}/><span>{sourceFile.name}</span></div>}
-            <p className="brief-hint">PPTX·PDF·DOCX·TXT · 최대 20MB<br/>텍스트를 가져와 교안으로 구성해요.</p><p role="status" className="course-error">{sourceBusy ? "교안 내용을 읽는 중이에요…" : sourceError}</p>
+            <p className="brief-hint">PPTX·PDF·DOCX·TXT · 최대 20MB<br/>텍스트만 가져옵니다. 그림과 원본 배치는 포함되지 않습니다.</p><p role="status" className="course-error">{sourceBusy ? "교안 내용을 읽는 중이에요…" : sourceError}</p>
             </div>
           </div>
           <div className="brief-section">
-            <button type="button" className="brief-trigger" aria-expanded={openSection === "reference"} aria-controls="course-reference" onClick={() => setOpenSection(openSection === "reference" ? null : "reference")}><span className="brief-number">02</span><span className="brief-trigger-copy"><strong>레퍼런스 선택</strong><small>{referenceIds.length ? `${referenceIds.length}개 선택됨 · 최대 3개` : "아카이브에서 1~3개 선택"}</small></span><ChevronDown size={18}/></button>
+            <button type="button" className="brief-trigger" aria-expanded={openSection === "reference"} aria-controls="course-reference" onClick={() => setOpenSection(openSection === "reference" ? null : "reference")}><span className="brief-number">02</span><span className="brief-trigger-copy"><strong>레퍼런스 선택</strong><small>{referenceIds.length ? `${referenceIds.length}개 선택됨 · 최대 3개` : "선택 사항 · 최대 3개"}</small></span><ChevronDown size={18}/></button>
             {openSection !== "reference" && selectedReferences.length > 0 && <div className="reference-summary" aria-label="선택한 레퍼런스">{selectedReferences.map(asset => <div className="reference-summary-item" key={asset.id} title={asset.title}><div className="reference-image"><DesignThumbnail asset={asset}/></div><span>{asset.title}</span></div>)}</div>}
             <div id="course-reference" className="brief-content" hidden={openSection !== "reference"}><p>마음에 드는 디자인을 1~3개 선택해 주세요. <strong>{referenceIds.length} / 3개</strong></p>
             {!sampleSource && sourceFile && referenceIds.length === 0 && <p className="guide-caption">② 작업을 검색하고 아래에서 선택해 주세요.</p>}<label className={`reference-search ${!sampleSource && sourceFile && referenceIds.length === 0 ? "guide-focus" : ""}`}><Search size={17}/><span className="sr-only">레퍼런스 검색</span><input value={search} onChange={event => { setSearch(event.target.value); setReferencePage(0); }} placeholder="작업명 · 요청번호 · 자산 ID" /></label>
@@ -348,7 +390,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
             </div>
           </div>
           <div className="brief-section">
-            <button type="button" className="brief-trigger" aria-expanded={openSection === "direction"} aria-controls="course-direction" onClick={() => setOpenSection(openSection === "direction" ? null : "direction")}><span className="brief-number">03</span><span className="brief-trigger-copy"><strong>제작 방향</strong><small>{instructions || exclusions ? "작성한 내용을 확인하거나 수정하기" : "반영할 점과 제외할 점 입력"}</small></span><ChevronDown size={18}/></button>
+            <button type="button" className="brief-trigger" aria-expanded={openSection === "direction"} aria-controls="course-direction" onClick={() => setOpenSection(openSection === "direction" ? null : "direction")}><span className="brief-number">03</span><span className="brief-trigger-copy"><strong>제작 방향</strong><small>{instructions || exclusions ? "작성한 내용을 확인하거나 수정하기" : "선택 사항 · 반영할 점과 제외할 점"}</small></span><ChevronDown size={18}/></button>
             <div id="course-direction" className="brief-content" hidden={openSection !== "direction"}><p>참고할 요소와 적용하지 않을 요소를 짧고 구체적으로 적어 주세요.</p>
             {!sampleSource && sourceFile && referenceIds.length > 0 && !instructions.trim() && <p className="guide-caption">③ 반영할 점을 적고 작성 완료를 눌러 주세요.</p>}<label className="course-field">반영할 점<textarea className={!sampleSource && sourceFile && referenceIds.length > 0 && !instructions.trim() ? "guide-focus" : ""} rows={2} value={instructions} onChange={event => { setDirectionConfirmed(false); setInstructions(event.target.value); }} placeholder="예: 레퍼런스의 컬러 구성을 참고하고, 제목은 더 굵고 크게 만들어 주세요." maxLength={1000}/></label>
             <label className="course-field">제외할 점 <span className="optional-label">선택</span><textarea rows={2} value={exclusions} onChange={event => { setDirectionConfirmed(false); setExclusions(event.target.value); }} placeholder="예: 파란색, 장식 아이콘, 지나치게 긴 문장은 제외해 주세요." maxLength={1000}/></label>
@@ -356,7 +398,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
             <button type="button" className={`brief-done ${!sampleSource && instructions.trim() ? "guide-focus" : ""}`} onClick={() => { setDirectionConfirmed(true); setOpenSection(null); }}>작성 완료</button>
             </div>
           </div>
-          <button type="button" className="btn btn-primary course-pending" disabled>AI 교안 만들기 · 연결 준비 중</button><p className="brief-hint">선택한 레퍼런스의 등록 색상은 미리보기에서 적용할 수 있어요. 제작 요청 자동 반영은 준비 중입니다.</p>
+          <div style={{marginTop:14}}>{nextButton}</div>
         </section>
         <section className="course-design-stage" aria-label="디자인 방향 미리보기">
           <div className="course-panel-heading"><div><span className="course-overline">디자인 방향</span><h2>미리보기</h2></div><div className="editor-heading-actions course-preview-actions">{fontPicker}{palettePicker}<EditorGuide guideId="course-preview" steps={COURSE_PREVIEW_GUIDE} active={visible && stage === "preview"}/><span className="course-preview-label">{samplePreview ? "샘플 예시 · 16:9" : "16:9"}</span></div></div>
@@ -370,8 +412,8 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
           </div>}
           {samplePreview ? <>
             <div className="course-slide-list sample-slides" aria-label="샘플 디자인 페이지">{slides.filter(slide => slide.id < 0).map((slide, index) => <button key={slide.id} type="button" className={slide.id === current.id ? "active" : ""} aria-pressed={slide.id === current.id} onClick={() => setCurrentId(slide.id)}>{slideTemplates.find(template => template.variant === slide.variant)?.label ?? `${index + 1}페이지`}</button>)}</div>
-            <div className="stage-action"><p>미리 제작한 5장 예시입니다. 변경한 요청으로 자동 생성되지는 않아요.</p><button type="button" className="btn btn-primary" onClick={() => { if (sampleJob.status === "idle") onStartSample?.(); setStage(onStartSample ? "progress" : "review"); }}>샘플 확정 · 다음</button></div>
-          </> : <div className="stage-action"><p>{sourceFile ? `교안 ${slides.length}페이지 · 텍스트 가져옴` : "AI 디자인 생성은 연결 준비 중입니다."}</p><button type="button" className="btn" onClick={() => { setManualStarted(true); setStage("review"); }} disabled={sourceBusy}>{sourceFile ? "가져온 교안 편집" : "기본 교안 직접 편집"}</button></div>}
+            <div className="stage-action"><p>미리 제작한 5장 예시입니다. 변경한 요청으로 자동 생성되지는 않아요.</p><button type="button" className="btn" onClick={() => { if (sampleJob.status === "idle") onStartSample?.(); setStage(onStartSample ? "progress" : "review"); }}>샘플 제작 과정 보기</button></div>
+          </> : <div className="stage-action"><p>{sourceFile ? `교안 ${slides.length}페이지 · 텍스트 가져옴` : "원고를 불러오거나 기본 교안으로 시작하세요."}</p>{!coursePanelOpen && nextButton}</div>}
         </section>
       </div>
       </> : stage === "progress" ? <>

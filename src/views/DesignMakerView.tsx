@@ -5,7 +5,7 @@ import { rememberColor, parseRecentColors, RECENT_COLOR_STORAGE_KEY } from "../l
 import { FONT_OPTIONS, fontStack, embeddedFontCss, fontWeights, nearestFontWeight, WEIGHT_LABELS } from "../lib/fonts";
 import { PROJECT_LIMIT, readDesignProject } from "../lib/designProject";
 import React, { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Circle, Download, FlipHorizontal2, ImagePlus, Layers, Settings2, Square, Trash2, Type, Copy, Lock, Unlock, MoreHorizontal, Sparkles, PenTool, Undo2, Redo2, History, BarChart3, RotateCw, Image as ImageIcon } from "lucide-react";
+import { ChevronDown, ChevronUp, Circle, Download, FlipHorizontal2, ImagePlus, Layers, Settings2, Square, Trash2, Type, Copy, Lock, Unlock, MoreHorizontal, Sparkles, Undo2, Redo2, History, BarChart3, RotateCw, Image as ImageIcon } from "lucide-react";
 import { PageTitle } from "../components/Chrome";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { SampleNotice } from "../components/SampleNotice";
@@ -280,6 +280,7 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
     if (!Number.isInteger(w) || !Number.isInteger(h) || w < 100 || h < 100 || w > 4096 || h > 4096) { setMessage("가로와 세로에 100~4096 사이의 정수를 입력해 주세요."); return; }
     setObjects(current => resizeDesign(current, width, height, w, h));
     setWidth(w); setHeight(h); setMessage("크기를 적용했어요. 요소 위치와 크기는 새 화면 비율에 맞춰 조정됩니다."); if (stage === "brief" && !sampleMode) setGuideStep(referenceId ? 2 : 1);
+    return true;
   };
   const add = (kind: DesignObject["kind"], imageData?: string, imageRatio = 1) => {
     const id = `added-${nextId.current++}`;
@@ -453,45 +454,47 @@ export function DesignMakerView({ allAssets, onBack, requestedReferenceId, openD
   return <main className={`page-shell design-maker${workspace.expanded ? " workspace-expanded" : ""}`}>
     <div className="maker-title-row">
       <span className="workspace-expanded-label">2차 디자인 작업 화면</span>
-    <PageTitle title={stage === "brief" ? "2차 디자인 만들기" : "디자인 상세 수정"} subtitle={stage === "brief" ? "레퍼런스와 요청을 정하고 디자인 방향을 살펴보세요." : "요소를 선택해 위치와 색상, 텍스트를 수정해 보세요."} onBack={stage === "brief" ? (sampleMode ? exitSample : onBack) : () => setStage("brief")}/>
-      {stage === "brief" && <nav className="maker-top-actions" aria-label="디자인 제작 도구">
-        <button type="button" onClick={() => { setToolPanel("add"); setStage("edit"); }} aria-label="직접 제작 화면 열기"><PenTool size={17}/>직접 제작</button>
-      </nav>}
+    <PageTitle title={stage === "brief" ? "2차 디자인 만들기" : "디자인 상세 수정"} subtitle={stage === "brief" ? "작업 크기를 정한 뒤 제작 방식을 선택하세요." : "요소를 선택해 위치와 색상, 텍스트를 수정해 보세요."} onBack={stage === "brief" ? (sampleMode ? exitSample : onBack) : () => setStage("brief")}/>
+
       <WorkspaceExpandButton expanded={workspace.expanded} onChange={workspace.setExpanded} buttonRef={workspace.toggleRef}/>
     </div>
-    <DesignHandoff kind="design" takeSnapshot={takeHandoffSnapshot} restoreSnapshot={restoreHandoffSnapshot}
+    <DesignHandoff kind="design" preparing={stage==="brief"}
+      prepare={()=>{
+        if (Number(draftWidth)===width && Number(draftHeight)===height) return true;
+        return applySize() === true;
+      }}
+      styleDraft={reference && (/^#[0-9a-f]{6}$/i.test(reference.bgColor) || (/^#[0-9a-f]{6}$/i.test(reference.accentColor) && objects.some(o=>o.kind==="circle"))) ? applyReferenceColors : undefined} takeSnapshot={takeHandoffSnapshot} restoreSnapshot={restoreHandoffSnapshot}
       enterEditor={() => { setToolPanel("add"); setStage("edit"); }}
       initialNotes={[positive, negative && `제외할 점: ${negative}`].filter(Boolean).join("\n")}
       disabled={busy || isLoadingImage || backgroundImageBusy}>
-    {requestButton => stage === "brief" ? <>
+    {nextButton => stage === "brief" ? <>
       <SampleNotice onClick={sampleMode ? exitSample : loadSample} active={sampleMode}/>
       <div className={`maker-brief-grid maker-brief-shell ${width / height >= 2 ? "is-wide" : ""} ${briefPanelOpen ? "" : "brief-collapsed"}`}>
         <aside id="maker-request-panel" className="maker-panel maker-brief-settings" hidden={!briefPanelOpen}>
-          <div className="maker-request-heading"><h2>1. 디자인 요청하기</h2><button type="button" className="maker-request-toggle" aria-expanded="true" aria-controls="maker-request-panel" onClick={() => setBriefPanelOpen(false)}>접기</button></div><p className="maker-note">작업 크기와 참고 디자인을 고르고 원하는 방향을 적어 주세요.</p>
+          <div className="maker-request-heading"><h2>작업 설정</h2><button type="button" className="maker-request-toggle" aria-expanded="true" aria-controls="maker-request-panel" onClick={() => setBriefPanelOpen(false)}>접기</button></div><p className="maker-note">참고 디자인과 요청 사항은 선택 항목입니다.</p>
           <label className="maker-label">작업 크기 <span>픽셀</span></label>
           <div className="maker-size"><label>가로<input type="number" value={draftWidth} min="100" max="4096" onChange={event => setDraftWidth(event.target.value)} /></label><span>×</span><label>세로<input type="number" value={draftHeight} min="100" max="4096" onChange={event => setDraftHeight(event.target.value)} /></label></div>
-          <p className="guide-caption" aria-live="polite">{!sampleMode && guideStep < 4 ? ["① 크기를 확인한 뒤 적용해 주세요.", "② 참고할 작업을 검색해 선택해 주세요.", "③ 반영할 점을 입력해 주세요.", "④ 제외할 점을 적거나 생략할 수 있어요."][guideStep] : "필요한 항목은 언제든 다시 수정할 수 있어요."}</p>
+          <p className="guide-caption">크기는 다음 단계에서 자동으로 적용됩니다.</p>
           <button type="button" className={`maker-outline maker-full ${!sampleMode && guideStep === 0 ? "guide-focus" : ""}`} onClick={applySize}>크기 적용</button>
           <div className="maker-divider"/>
           <label className="maker-label" htmlFor="maker-brief-search">아카이브 레퍼런스</label>
           <input id="maker-brief-search" className={`maker-input ${!sampleMode && guideStep === 1 ? "guide-focus" : ""}`} value={referenceSearch} onChange={event => setReferenceSearch(event.target.value)} placeholder="작업명 · 요청번호 · ID 검색"/>
           <select className={`maker-input ${!sampleMode && guideStep === 1 ? "guide-focus" : ""}`} aria-label="레퍼런스 선택" value={referenceId} onChange={event => { setReferenceId(event.target.value); if (event.target.value && !sampleMode) setGuideStep(2); }}><option value="">참고할 작업 선택</option>{filtered.map(asset => <option key={asset.id} value={asset.id}>{asset.title} · {asset.id}</option>)}{reference && !filtered.some(asset => asset.id === reference.id) && <option value={reference.id}>{reference.title} · {reference.id}</option>}</select>
           {reference && <div className="maker-reference"><div><DesignThumbnail asset={reference}/></div><span><strong>{reference.title}</strong><small>{reference.id} · {reference.type}</small></span></div>}
-          <label className="maker-label" htmlFor="maker-positive">반영할 점 <span>포지티브</span></label>
+          <label className="maker-label" htmlFor="maker-positive">반영할 점 <span>선택</span></label>
           <textarea id="maker-positive" className={`maker-input ${!sampleMode && guideStep === 2 ? "guide-focus" : ""}`} rows={3} value={positive} onChange={event => setPositive(event.target.value)} onBlur={() => { if (positive.trim() && guideStep === 2 && !sampleMode) setGuideStep(3); }} placeholder="예: 레퍼런스의 색상과 여백을 참고해 주세요."/>
-          <label className="maker-label" htmlFor="maker-negative">제외할 점 <span>네거티브</span></label>
+          <label className="maker-label" htmlFor="maker-negative">제외할 점 <span>선택</span></label>
           <textarea id="maker-negative" className={`maker-input ${!sampleMode && guideStep === 3 ? "guide-focus" : ""}`} rows={3} value={negative} onChange={event => setNegative(event.target.value)} placeholder="예: 사진과 복잡한 장식은 빼 주세요."/>
-          {!sampleMode && guideStep === 3 && <button type="button" className="maker-outline maker-full" onClick={() => setGuideStep(4)}>입력 완료 · 생략 가능</button>}
           <p className="maker-note">샘플은 미리 제작한 예시라 요청을 바꿔도 자동으로 다시 만들어지지 않아요.</p>
-          <div className="maker-brief-request-action">{requestButton}</div>
+          <div className="maker-brief-request-action">{nextButton}</div>
         </aside>
         <section className="maker-brief-preview" aria-label="디자인 전후 비교">
-          <div className="maker-work-head"><div>{!briefPanelOpen && <button type="button" className="maker-request-toggle" aria-expanded="false" aria-controls="maker-request-panel" onClick={() => setBriefPanelOpen(true)}>요청 펼치기</button>}<strong>2. 디자인 확인하기</strong><span>{width} × {height} px</span></div><EditorGuide guideId="design-brief" steps={DESIGN_BRIEF_GUIDE} active={visible && stage === "brief"}/></div>
+          {!briefPanelOpen && nextButton}<div className="maker-work-head"><div>{!briefPanelOpen && <button type="button" className="maker-request-toggle" aria-expanded="false" aria-controls="maker-request-panel" onClick={() => setBriefPanelOpen(true)}>설정 펼치기</button>}<strong>미리보기</strong><span>{width} × {height} px</span></div><EditorGuide guideId="design-brief" steps={DESIGN_BRIEF_GUIDE} active={visible && stage === "brief"}/></div>
           {sampleMode ? <>
             <div className="maker-compare" aria-label="샘플 전후 선택"><button type="button" className={comparison === "before" ? "active" : ""} aria-pressed={comparison === "before"} onClick={() => setComparison("before")}>1단계 · 텍스트 초안</button><button type="button" className={comparison === "after" ? "active" : ""} aria-pressed={comparison === "after"} onClick={() => setComparison("after")}>2단계 · 디자인 적용 예시</button></div>
             <div className="maker-brief-frame" style={previewFrameStyle}><div className="maker-brief-art" role="img" aria-label={comparison === "before" ? "텍스트만 배치된 샘플 초안" : "레퍼런스 스타일을 반영해 미리 제작한 샘플 디자인"} dangerouslySetInnerHTML={{__html: renderDesignSvg(width, height, comparison === "before" ? "#ffffff" : background, comparison === "before" ? beforeObjects : objects, comparison === "before" ? 1 : backgroundOpacity, comparison === "before" ? undefined : backgroundImage)}}/></div>
-            <div className="maker-brief-footer"><p>{comparison === "before" ? "1단계: 텍스트만 있는 초안을 확인하세요." : "2단계: 색채학 레퍼런스 스타일을 반영한 샘플입니다."}</p>{comparison === "before" ? <button type="button" className="btn btn-primary" onClick={() => setComparison("after")}>다음 · 디자인 적용 예시</button> : <button type="button" className="btn btn-primary" onClick={() => setStage("edit")}>샘플 확정 · 상세 수정</button>}</div>
-          </> : <><div className="maker-brief-frame maker-brief-empty" style={previewFrameStyle}>{!previewMessageOutside && <><strong>디자인 결과를 여기에서 확인해요</strong><p>샘플 버튼을 눌러 텍스트 초안과 디자인 적용 예시를 비교해 보세요.</p></>}</div>{previewMessageOutside && <p className="maker-note">디자인 결과를 여기에서 확인해요. 샘플 버튼을 눌러 예시를 비교해 보세요.</p>}<div className="maker-brief-footer"><p>상단 직접 제작에서 작업 화면을 열 수 있어요.</p><button type="button" className="btn" onClick={() => setStage("edit")}>직접 편집 시작</button></div></>}
+            <div className="maker-brief-footer"><p>{comparison === "before" ? "1단계: 텍스트만 있는 초안을 확인하세요." : "2단계: 색채학 레퍼런스 스타일을 반영한 샘플입니다."}</p>{comparison === "before" ? <button type="button" className="btn" onClick={() => setComparison("after")}>디자인 예시 보기</button> : <button type="button" className="btn" onClick={() => setStage("edit")}>샘플 편집</button>}</div>
+          </> : <><div className="maker-brief-frame maker-brief-empty" style={previewFrameStyle}>{!previewMessageOutside && <><strong>디자인 결과를 여기에서 확인해요</strong><p>샘플 버튼을 눌러 텍스트 초안과 디자인 적용 예시를 비교해 보세요.</p></>}</div>{previewMessageOutside && <p className="maker-note">디자인 결과를 여기에서 확인해요. 샘플 버튼을 눌러 예시를 비교해 보세요.</p>}</>}
           <p role="status" className="maker-feedback">{message}</p>
         </section>
       </div>

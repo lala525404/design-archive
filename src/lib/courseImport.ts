@@ -1,7 +1,7 @@
 import { unzipSync } from "fflate";
 
 export const COURSE_FILE_TYPES = ".pptx,.pdf,.docx,.txt";
-type ImportedSlide = { title: string; body: string };
+type ImportedSlide = { sourceAspect?: number;  title: string; body: string };
 
 const drawing = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -68,12 +68,34 @@ export async function importCourseText(file: File): Promise<ImportedSlide[]> {
     const presentationXml = read("ppt/presentation.xml");
     const rels = read("ppt/_rels/presentation.xml.rels");
     const targets = new Map(Array.from(rels.getElementsByTagNameNS("*", "Relationship")).map(rel => [rel.getAttribute("Id"), rel.getAttribute("Target")]));
-    slides = elements(presentationXml, presentation, "sldId").map((slide, index) => {
+    const size = elements(presentationXml, presentation, "sldSz")[0];
+    const ratio = Number(size?.getAttribute("cx")) / Number(size?.getAttribute("cy"));
+    const sourceAspect = Number.isFinite(ratio) && ratio > 0 ? ratio : 16 / 9;
+    const list = elements(presentationXml, presentation, "sldIdLst")[0];
+    if (!list) throw new Error("슬라이드 목록을 읽을 수 없어요.");
+    const ordered = elements(list, presentation, "sldId");
+    if (ordered.length > 100) throw new Error("교안이 100페이지를 넘어요. 파일을 나눠서 추가해 주세요.");
+    slides = ordered.map((slide, index) => {
       const target = targets.get(slide.getAttributeNS(relationships, "id"));
-      const path = target?.startsWith("/") ? target.slice(1) : `ppt/${target}`;
-      const lines = elements(read(path), drawing, "p").map(p => elements(p, drawing, "t").map(t => t.textContent).join(""));
-      if (lines.some(line => line.trim())) hasText = true;
-      return toSlide(lines, `슬라이드 ${index + 1}`);
+      if (!target) throw new Error(`${index + 1}쪽의 슬라이드 연결을 찾지 못했어요.`);
+      const path = new URL(target, "https://pptx.invalid/ppt/presentation.xml").pathname.slice(1);
+      const xml = read(path);
+      const readParagraph = (p: Element) => Array.from(p.getElementsByTagNameNS(drawing, "*"))
+        .map(node => node.localName === "t" ? node.textContent || "" : node.localName === "br" ? "\n" : node.localName === "tab" ? "\t" : "").join("");
+      // Keep paragraphs in document order, excluding style definitions and speaker notes.
+      const bodies = elements(xml, "*", "txBody").filter(el => el.namespaceURI === presentation || el.namespaceURI === drawing);
+      const titleShape = bodies.find(body => {
+        const shape = body.parentElement;
+        const kind = shape && elements(shape, presentation, "ph")[0]?.getAttribute("type");
+        return kind === "title" || kind === "ctrTitle";
+      });
+      const lines = (body: Element) => elements(body, drawing, "p").map(readParagraph).join("\n");
+      const title = titleShape ? lines(titleShape).trim() : "";
+      const body = bodies.filter(block => block !== titleShape)
+        .map(lines).filter(block => block.trim()).join("\n");
+      if (title || body.trim()) hasText = true;
+      // Without a title placeholder, keep the entire manuscript in the body.
+      return { sourceAspect, title: title || `슬라이드 ${index + 1}`, body };
     });
   } else if (extension === "pdf") {
     const [{ getDocument, GlobalWorkerOptions }, { default: workerSrc }] = await Promise.all([
