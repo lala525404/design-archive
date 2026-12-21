@@ -31,6 +31,23 @@ function TransparencyControl({label, opacity, onChange}: {label: string; opacity
   return <label className="maker-transparency"><span>{label}<strong>{transparency}%</strong></span><input type="range" aria-label={label} min="0" max="100" step="1" value={transparency} onChange={event => onChange(1 - Number(event.target.value) / 100)}/><small>0% 불투명 · 100% 투명</small></label>;
 }
 
+function pixelLight(r:number, g:number, b:number) {
+  const linear = (byte:number) => {
+    const c = byte/255;
+    return c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4;
+  };
+  return .2126*linear(r) + .7152*linear(g) + .0722*linear(b);
+}
+
+function readableInk(color:string, light:number) {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return color;
+  const rgb = parseInt(color.slice(1),16);
+  const ink = pixelLight(rgb>>16,(rgb>>8)&255,rgb&255);
+  const contrast = (Math.max(light,ink)+.05)/(Math.min(light,ink)+.05);
+  if (contrast >= 4.5) return color;
+  return light < Math.sqrt(.0525)-.05 ? "#ffffff" : "#000000";
+}
+
 type DesignSnapshot = { objects: DesignObject[]; width: number; height: number; background: string; backgroundOpacity: number; backgroundImage: string | undefined; label: string };
 export type SlideArt = Omit<DesignSnapshot, "label">;
 type Props = { pageArt?: SlideArt; onArtChange?: (value: SlideArt) => void; allAssets: DesignAsset[]; onBack: () => void; requestedReferenceId?: string; openDesignRequest?: number; initialStage?: "brief" | "edit"; visible?: boolean };
@@ -148,13 +165,16 @@ export function DesignMakerView({ pageArt, onArtChange, allAssets, onBack, reque
     historyTimer.current = setTimeout(capture, 350);
     return () => { if (historyTimer.current) clearTimeout(historyTimer.current); historyTimer.current = null; };
   }, [objects, width, height, background, backgroundOpacity, backgroundImage]);
-  // Sample the artwork below each text object; these guides are editor-only and are never exported.
+  // A manual ink choice lasts until the background beneath that text changes.
+  const manualInk = useRef(new Map<string,number | undefined>());
+  const lastLight = useRef(new Map<string,number>());
   useEffect(() => { setDismissedTextGuides(new Set()); }, [background, backgroundOpacity, backgroundImage]);
   useEffect(() => {
     let cancelled = false;
     const timer = window.setTimeout(() => {
       const textObjects = objects.map((object, index) => ({ object, index })).filter(({ object }) => object.kind === "text");
       if (!textObjects.length) { previousTextGuideColors.current = new Map(); setTextGuideColors(new Map()); return; }
+      const lights = new Map<string,number>();
       void Promise.all(textObjects.map(({ object, index }) => new Promise<[string, "#fff" | "#191919"] | null>(resolve => {
         const canvas = document.createElement("canvas");
         const scale = Math.min(1, 256 / Math.max(width, height));
@@ -170,15 +190,18 @@ export function DesignMakerView({ pageArt, onArtChange, allAssets, onBack, reque
             context.drawImage(image, 0, 0, canvas.width, canvas.height);
             const angle = object.rotation * Math.PI / 180;
             const points = [[0, 0], [-.3, -.25], [.3, -.25], [-.3, .25], [.3, .25]];
-            let dark = 0, sampled = 0;
+            const samples:number[] = [];
             for (const [dx, dy] of points) {
               const x = object.x + dx * object.width * Math.cos(angle) - dy * object.height * Math.sin(angle);
               const y = object.y + dx * object.width * Math.sin(angle) + dy * object.height * Math.cos(angle);
               if (x < 0 || x >= width || y < 0 || y >= height) continue;
               const pixel = context.getImageData(Math.min(canvas.width - 1, Math.floor(x / width * canvas.width)), Math.min(canvas.height - 1, Math.floor(y / height * canvas.height)), 1, 1).data;
-              sampled++; if (.2126 * pixel[0] + .7152 * pixel[1] + .0722 * pixel[2] < 115) dark++;
+              samples.push(pixelLight(pixel[0],pixel[1],pixel[2]));
             }
-            resolve(sampled > 0 ? [object.id, dark >= Math.min(2, sampled) ? "#fff" : "#191919"] : null);
+            if (!samples.length) { resolve(null); return; }
+            const light = samples.sort((a,b)=>a-b)[Math.floor(samples.length/2)];
+            lights.set(object.id,light);
+            resolve([object.id,light < .179 ? "#fff" : "#191919"]);
           } catch { resolve(null); } finally { URL.revokeObjectURL(url); }
         };
         image.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
@@ -191,6 +214,24 @@ export function DesignMakerView({ pageArt, onArtChange, allAssets, onBack, reque
         previousTextGuideColors.current = colors;
         if (changed.size) setDismissedTextGuides(current => new Set([...current].filter(id => !changed.has(id))));
         setTextGuideColors(colors);
+        lastLight.current = lights;
+        const next = objects.map(object => {
+          const light = lights.get(object.id);
+          if (object.kind !== "text" || object.locked || light === undefined) return object;
+          if (manualInk.current.has(object.id)) {
+            const original = manualInk.current.get(object.id) ?? light;
+            if (Math.abs(original-light)<.001) {
+              manualInk.current.set(object.id,original);
+              return object;
+            }
+            manualInk.current.delete(object.id);
+          }
+          const color = readableInk(object.color,light);
+          return color === object.color ? object : {...object,color};
+        });
+        if (next.some((item,i)=>item!==objects[i])) {
+          setObjects(current=>current===objects ? next : current);
+        }
       });
     }, 200);
     return () => { cancelled = true; window.clearTimeout(timer); };
@@ -224,7 +265,12 @@ export function DesignMakerView({ pageArt, onArtChange, allAssets, onBack, reque
     priorDraft.current = null; setSampleMode(false); setComparison("after"); setStage("brief"); setMessage("");
   };
   const beforeObjects = makeDesignSampleOriginal(width, height);
-  const change = (patch: Partial<DesignObject>) => setObjects(current => current.map(object => object.id === selectedId && !object.locked ? { ...object, ...patch, ...(object.kind === "chart" && patch.color && !patch.chartData ? { chartData: object.chartData?.map(row => ({ ...row, color: patch.color })) } : {}) } : object));
+  const change = (patch: Partial<DesignObject>) => {
+    if (selected?.kind==="text" && !selected.locked && patch.color) {
+      manualInk.current.set(selected.id,lastLight.current.get(selected.id));
+    }
+    setObjects(current => current.map(object => object.id === selectedId && !object.locked ? { ...object, ...patch, ...(object.kind === "chart" && patch.color && !patch.chartData ? { chartData: object.chartData?.map(row => ({ ...row, color: patch.color })) } : {}) } : object));
+  };
   const pasteObject = (source: DesignObject) => {
     const id = `added-${nextId.current++}`;
     setObjects(current => [...current, { ...source, id, locked: false, x: Math.min(width, source.x + 24), y: Math.min(height, source.y + 24) }]);
