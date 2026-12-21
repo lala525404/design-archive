@@ -21,7 +21,7 @@ const COURSE_PREVIEW_GUIDE = [
 ];
 const COURSE_REVIEW_GUIDE = [
   { title: "수정할 페이지 선택", description: "왼쪽 목록에서 페이지를 선택하면 가운데에서 내용을 확인할 수 있어요." },
-  { title: "화면에서 바로 수정", description: "제목, 본문 또는 표의 셀을 눌러 수정하세요." },
+  { title: "화면에서 바로 수정", description: "요소·차트·배경을 추가하거나 개체를 선택해 편집하세요." },
   { title: "페이지 추가와 저장", description: "페이지 추가에서 구성을 고를 수 있어요. 인쇄 화면을 통해 PDF로 저장할 수 있습니다." },
 ];
 type Slide = { art?: SlideArt; sourceAspect?: number; id: number; title: string; body: string; layout: "basic" | "split" | "reference"; variant?: SlideVariant; table?: string[][]; tableHeaderColor?: string; tableHeaderOpacity?: number; tableBodyColor?: string; tableBodyOpacity?: number };
@@ -87,14 +87,19 @@ function makeArt(slide: Slide, palette?: CoursePalette | null): SlideArt {
       if(lines.length*size*1.25<=h) break;
     }
     const box = Math.min(h,lines.length*size*1.25);
-    objects.push({...base,id,kind:"text",text:lines.join("\n"),textAlign:"left",color:ink,
+    objects.push({...base,id,kind:"text",text:lines.join("\n"),textAlign:"left",color:id==="course-title" || cover ? ink : "#162947",
       x:left+w/2,y:top+box/2,width:w,height:box,fontSize:size,fontWeight:weight});
+  }
+  if (palette && !cover) {
+    objects.push({...base,id:"header-fill",kind:"rect",width,height:height*.32,x:width/2,y:height*.16,color:palette.background});
+    const d=Math.min(width,height)*.16;
+    objects.push({...base,id:"header-dot",kind:"circle",width:d,height:d,x:width*.86,y:height*.16,color:accent});
   }
   if (cover) {
     const d=Math.min(width,height)*.26;
     objects.push({...base,id:"cover-circle",kind:"circle",width:d,height:d,x:width*.81,y:height*.72,color:accent});
   }
-  text("course-title",slide.title,width*.06,height*.08,width*.88,height*.19,48,800);
+  text("course-title",slide.title,width*.06,height*.08,width*(palette && !cover ? .67 : .88),height*.19,48,800);
   objects.push({...base,id:"rule",kind:"rect",color:accent,x:width*.12,y:height*.29,width:width*.12,height:6});
   if(slide.variant==="table" && slide.table?.length){
     const rows = slide.table;
@@ -105,7 +110,7 @@ function makeArt(slide: Slide, palette?: CoursePalette | null): SlideArt {
       text("value-"+r+"-"+c,value,x+w*.04,y+h*.12,w*.92,h*.76,24,r===0?700:400);
     }));
   } else text("course-body",slide.body,width*.06,height*.35,width*(cover ? .56 : .88),height*.57,30,400);
-  return {width,height,objects,background:palette?.background ?? (cover ? "#3666bc" : "#ffffff"),backgroundOpacity:1,backgroundImage:undefined};
+  return {width,height,objects,background:cover ? palette?.background ?? "#3666bc" : "#ffffff",backgroundOpacity:1,backgroundImage:undefined};
 }
 
 export function tableCellBackground(slide: Slide, header: boolean): string {
@@ -186,7 +191,6 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [sampleSource, setSampleSource] = useState(false);
   const [revision,setRevision] = useState(0);
-  const [useTools,setUseTools] = useState(false);
   const [samplePreview, setSamplePreview] = useState(false);
   const [stage, setStage] = useState<"preview" | "progress" | "review">("preview");
   const [sourceError, setSourceError] = useState("");
@@ -219,7 +223,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
       if (request !== importRequest.current) return;
       onResetSample?.();
       setSampleSource(false);
-      setUseTools(false); setSamplePreview(false);
+      setSamplePreview(false);
       setSourceFile(file);
       setPaletteReferenceId("");
       setSlides(content.map((page, index) => ({ ...page, id: index + 1, layout: "basic" })));
@@ -298,7 +302,6 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
     setCurrentId(id);
     setShowTemplates(false);
   };
-  const rich = Boolean(slides.some(s=>s.art) || current.art || useTools || palette || samplePreview || current.layout==="reference");
   const removeSlide = () => {
     if (slides.length === 1) return;
     if (!window.confirm("현재 페이지를 삭제할까요? 삭제한 내용은 되돌릴 수 없습니다.")) return;
@@ -338,7 +341,6 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   const takeHandoffSnapshot = () => ({ slides, currentId, courseFont, courseFontWeight, referenceIds, paletteReferenceId, instructions, exclusions });
   const restoreHandoffSnapshot = (snapshot: ReturnType<typeof takeHandoffSnapshot>) => {
     setRevision(n=>n+1);
-    setUseTools(false);
     setSlides(snapshot.slides);
     setCurrentId(snapshot.currentId);
     setCourseFont(snapshot.courseFont);
@@ -481,29 +483,19 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
           <div className="progress-caption"><strong>{sampleJob.progress} / {SAMPLE_PAGE_COUNT}페이지</strong><span>{sampleJob.status === "complete" ? "샘플 준비 완료" : "샘플 체험 중"}</span></div>
           <div className="progress-actions">{sampleJob.status === "complete" ? <button type="button" className="btn btn-primary" onClick={() => setStage("review")}>교안 확인하기</button> : <p>다른 메뉴로 이동하면 완료 시 알림이 표시됩니다.</p>}<button type="button" className="btn" onClick={() => setStage("preview")}>디자인 확인으로 돌아가기</button></div>
         </section>
-      </> : rich ? <>
-        <div className="review-stage-bar" style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
-          <button type="button" className="review-back" onClick={()=>setStage("preview")}>← 제작 설정</button>
-          <select aria-label="편집할 교안 페이지" value={current.id} onChange={e=>setCurrentId(Number(e.target.value))} style={{maxWidth:"36%",padding:8}}>
-            {slides.map((item,i)=><option key={item.id} value={item.id}>{i+1} / {slides.length} · {item.art?.objects.find(o=>o.id==="course-title")?.text || item.title || "빈 페이지"}</option>)}
-          </select>
-          <select aria-label="교안 페이지 추가" value="" onChange={e=>addSlide(e.target.value as SlideVariant)} style={{padding:8}}>
-            <option value="" disabled>＋ 페이지 추가</option>
-            {slideTemplates.map(t=><option key={t.variant} value={t.variant}>{t.label}</option>)}
-          </select>
-          <button type="button" className="btn" onClick={removeSlide} disabled={slides.length===1}>페이지 삭제</button>
-          <button type="button" className="btn" onClick={print}>전체 교안 인쇄 · PDF 저장</button>
-        </div>
-        <small role="status">{printError || "도구창의 내보내기는 현재 페이지만 저장합니다. 전체 교안은 상단에서 저장하세요."}</small>
-        <DesignMakerView key={revision+"-"+current.id} initialStage="edit" visible={visible} allAssets={allAssets}
-          pageArt={current.art ?? makeArt(current,palette)} onArtChange={art=>update({art})} onBack={()=>setStage("preview")}/>
       </> : <>
-        {palettePicker}
-        <div className="review-stage-bar"><button type="button" className="review-back" onClick={() => setStage("preview")}><ArrowLeft size={16}/> 디자인 확인으로 돌아가기</button><span>수정한 내용은 이 화면을 오가도 유지됩니다.</span></div>
-        <div className="course-notice"><FileText size={18}/><span>{samplePreview ? "미리 제작한 샘플 5장입니다. 실제 전체 교안 자동 생성은 아직 연결되지 않았어요." : sourceFile ? "가져온 교안의 제목과 본문을 편집할 수 있어요." : "기본 교안을 직접 편집하는 화면입니다."}</span></div>
-        <div className="course-review">
-          <aside className="review-pages" aria-label="교안 페이지"><h2>페이지 <span>{slides.length}</span></h2><div className="review-pages-list">{slides.map((slide, index) => <button key={slide.id} type="button" className={slide.id === current.id ? "active" : ""} aria-pressed={slide.id === current.id} onClick={() => setCurrentId(slide.id)}><div className="review-thumb"><CourseSlidePreview slide={slide} pageNumber={index + 1} palette={palette}/></div><span className="review-page-label"><small>{String(index + 1).padStart(2, "0")}</small><strong>{slide.title || "새 페이지"}</strong></span></button>)}</div><button type="button" className="review-add" aria-expanded={showTemplates} aria-controls="page-template-picker" onClick={() => setShowTemplates(open => !open)}><Plus size={16}/> 페이지 추가</button>{showTemplates && <div className="page-template-picker" id="page-template-picker"><p>추가할 페이지를 선택하세요</p>{slideTemplates.map(template => <button type="button" key={template.variant} onClick={() => addSlide(template.variant)}><span className={`page-template-mark mark-${template.variant}`} aria-hidden="true"/><span><strong>{template.label}</strong><small>{template.description}</small></span></button>)}</div>}</aside>
-          <section className="review-work" aria-label="페이지 내용 편집"><div className="review-topline"><div><strong>{slides.findIndex(s => s.id === current.id) + 1}페이지</strong><span>제목·내용이나 표의 셀을 눌러 수정하세요</span></div><div className="editor-heading-actions"><button type="button" className="btn" onClick={()=>setUseTools(true)}>디자인 도구 열기</button>{fontPicker}<EditorGuide guideId="course-review" steps={COURSE_REVIEW_GUIDE} active={visible && stage === "review"}/><button type="button" className="course-remove" onClick={removeSlide} disabled={slides.length === 1}><Trash2 size={15}/> 페이지 삭제</button></div></div>{current.variant === "table" && <div className="course-table-settings" aria-label="표 배경 설정">{([ ["머리글", "tableHeaderColor", "tableHeaderOpacity", "#EEF4FF", 1], ["본문", "tableBodyColor", "tableBodyOpacity", "#FFFFFF", 1] ] as const).map(([name, colorKey, opacityKey, defaultColor, defaultOpacity]) => <div className="course-table-fill" key={name}><label>{name} 배경<input type="color" aria-label={`표 ${name} 배경색`} value={current[colorKey] || defaultColor} onChange={event => update({[colorKey]:event.target.value, [opacityKey]: current[opacityKey] ?? 1})}/></label><label>{name} 투명도 <strong>{Math.round((1 - (current[opacityKey] ?? defaultOpacity)) * 100)}%</strong><input type="range" aria-label={`표 ${name} 배경 투명도`} min="0" max="100" value={Math.round((1 - (current[opacityKey] ?? defaultOpacity)) * 100)} onChange={event => update({[opacityKey]:1 - Number(event.target.value) / 100})}/></label></div>)}</div>}<div className="review-canvas">{slidePreview(true)}</div><div className="review-actions"><p>수정한 내용은 새로고침하면 사라집니다.</p><button type="button" className="btn btn-primary" onClick={print}><Printer size={16}/> 인쇄 · PDF 저장</button></div><p role="status" className="course-error">{printError}</p></section>
+        <div className="review-stage-bar" style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
+          <button type="button" className="review-back" onClick={()=>setStage("preview")}><ArrowLeft size={16}/> 제작 설정</button>
+          <strong style={{marginRight:"auto"}}>{slides.indexOf(current)+1} / {slides.length} 페이지</strong>
+          <EditorGuide guideId="course-review" steps={COURSE_REVIEW_GUIDE} active={visible && stage === "review"}/>
+          <button type="button" className="btn" onClick={removeSlide} disabled={slides.length===1}><Trash2 size={15}/> 페이지 삭제</button>
+          <button type="button" className="btn" onClick={print}><Printer size={16}/> 전체 교안 인쇄 · PDF 저장</button>
+        </div>
+        {printError && <small role="alert">{printError}</small>}
+        <div className="course-review course-tool-review">
+          <aside className="review-pages" aria-label="교안 페이지"><h2>페이지 <span>{slides.length}</span></h2><div className="review-pages-list">{slides.map((slide, index) => <button key={slide.id} type="button" className={slide.id === current.id ? "active" : ""} aria-pressed={slide.id === current.id} onClick={() => setCurrentId(slide.id)}><div className="review-thumb"><CourseSlidePreview slide={slide} pageNumber={index + 1} palette={palette}/></div><span className="review-page-label"><small>{String(index + 1).padStart(2, "0")}</small><strong>{slide.art?.objects.find(o=>o.id==="course-title")?.text || slide.title || "새 페이지"}</strong></span></button>)}</div><button type="button" className="review-add" aria-expanded={showTemplates} aria-controls="page-template-picker" onClick={() => setShowTemplates(open => !open)}><Plus size={16}/> 페이지 추가</button>{showTemplates && <div className="page-template-picker" id="page-template-picker"><p>추가할 페이지를 선택하세요</p>{slideTemplates.map(template => <button type="button" key={template.variant} onClick={() => addSlide(template.variant)}><span className={`page-template-mark mark-${template.variant}`} aria-hidden="true"/><span><strong>{template.label}</strong><small>{template.description}</small></span></button>)}</div>}</aside>
+          <DesignMakerView key={revision+"-"+current.id} initialStage="edit" visible={visible} allAssets={allAssets}
+            pageArt={current.art ?? makeArt(current,palette)} onArtChange={art=>update({art})} onBack={()=>setStage("preview")}/>
         </div>
       </>}
       </DesignHandoff>
