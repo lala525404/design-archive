@@ -19,11 +19,6 @@ const COURSE_PREVIEW_GUIDE = [
   { title: "참고 디자인 고르기", description: "‘참고’에서 아카이브 작업을 최대 3개까지 선택할 수 있어요." },
   { title: "원하는 방향 적기", description: "‘방향’에서 반영할 점과 제외할 점을 적어요. 샘플 버튼으로 화면 흐름도 살펴볼 수 있습니다." },
 ];
-const COURSE_REVIEW_GUIDE = [
-  { title: "수정할 페이지 선택", description: "상단에서 슬라이드를 선택하고 왼쪽 도구로 편집하세요." },
-  { title: "화면에서 바로 수정", description: "요소·차트·배경을 추가하거나 개체를 선택해 편집하세요." },
-  { title: "페이지 추가와 저장", description: "페이지 추가에서 구성을 고를 수 있어요. 인쇄 화면을 통해 PDF로 저장할 수 있습니다." },
-];
 type Slide = { art?: SlideArt; sourceAspect?: number; id: number; title: string; body: string; layout: "basic" | "split" | "reference"; variant?: SlideVariant; table?: string[][]; tableHeaderColor?: string; tableHeaderOpacity?: number; tableBodyColor?: string; tableBodyOpacity?: number };
 const makeSlide = (id: number): Slide => ({ id, title: "", body: "", layout: "basic" });
 export const SAMPLE_PAGE_COUNT = 5;
@@ -393,6 +388,11 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
         <WorkspaceExpandButton expanded={workspace.expanded} onChange={workspace.setExpanded} buttonRef={workspace.toggleRef}/>
       </div>
       <DesignHandoff kind="course" preparing={stage!=="review"}
+        navigation={stage==="review" && <>
+          <button type="button" className="btn" onClick={()=>setStage("preview")}><ArrowLeft size={15}/> 제작 설정</button>
+          <strong>{pageIndex+1} / {slides.length} 페이지</strong>
+        </>}
+        exportAction={stage==="review" && <button type="button" className="btn" onClick={print} title="전체 교안 인쇄 또는 PDF 저장"><Printer size={16}/> 전체 인쇄·PDF</button>}
         styleDraft={selectedReferences.some(asset=>referencePalette(asset)) ? ()=>{
           const choice = selectedReferences.find(asset=>asset.id===paletteReferenceId) ?? selectedReferences.find(asset=>referencePalette(asset));
           if(choice) setPaletteReferenceId(choice.id);
@@ -496,13 +496,6 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
           <div className="progress-actions">{sampleJob.status === "complete" ? <button type="button" className="btn btn-primary" onClick={() => setStage("review")}>교안 확인하기</button> : <p>다른 메뉴로 이동하면 완료 시 알림이 표시됩니다.</p>}<button type="button" className="btn" onClick={() => setStage("preview")}>디자인 확인으로 돌아가기</button></div>
         </section>
       </> : <>
-        <div className="review-stage-bar" style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
-          <button type="button" className="review-back" onClick={()=>setStage("preview")}><ArrowLeft size={16}/> 제작 설정</button>
-          <strong style={{marginRight:"auto"}}>{slides.indexOf(current)+1} / {slides.length} 페이지</strong>
-          <EditorGuide guideId="course-review" steps={COURSE_REVIEW_GUIDE} active={visible && stage === "review"}/>
-          <button type="button" className="btn" onClick={removeSlide} disabled={slides.length===1}><Trash2 size={15}/> 페이지 삭제</button>
-          <button type="button" className="btn" onClick={print}><Printer size={16}/> 전체 교안 인쇄 · PDF 저장</button>
-        </div>
         {printError && <small role="alert">{printError}</small>}
         <div className="course-review course-tool-review">
           <aside className="review-pages" aria-label="교안 페이지">
@@ -517,7 +510,9 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
               })}
             </div>
             <button type="button" className="strip-step" aria-label="다음 슬라이드" disabled={pageIndex===slides.length-1} onClick={()=>selectPage(slides[pageIndex+1].id)}>›</button>
-            <button type="button" className="review-add" aria-expanded={showTemplates} aria-controls="page-template-picker" onClick={() => setShowTemplates(open => !open)}><Plus size={16}/> 페이지 추가</button>{showTemplates && <div className="page-template-picker" id="page-template-picker"><p>추가할 페이지를 선택하세요</p>{slideTemplates.map(template => <button type="button" key={template.variant} onClick={() => addSlide(template.variant)}><span className={`page-template-mark mark-${template.variant}`} aria-hidden="true"/><span><strong>{template.label}</strong><small>{template.description}</small></span></button>)}</div>}</aside>
+            <button type="button" className="review-add" aria-expanded={showTemplates} aria-controls="page-template-picker" onClick={() => setShowTemplates(open => !open)}><Plus size={16}/> 페이지 추가</button>
+            <button type="button" className="strip-step strip-delete" title="현재 페이지 삭제" aria-label="현재 페이지 삭제" disabled={slides.length===1} onClick={removeSlide}><Trash2 size={16}/></button>
+            {showTemplates && <div className="page-template-picker" id="page-template-picker"><p>추가할 페이지를 선택하세요</p>{slideTemplates.map(template => <button type="button" key={template.variant} onClick={() => addSlide(template.variant)}><span className={`page-template-mark mark-${template.variant}`} aria-hidden="true"/><span><strong>{template.label}</strong><small>{template.description}</small></span></button>)}</div>}</aside>
           <DesignMakerView key={revision+"-"+current.id} initialStage="edit" visible={visible} allAssets={allAssets}
             pageArt={current.art ?? makeArt(current,palette)} onArtChange={art=>update({art})} onBack={()=>setStage("preview")}/>
         </div>

@@ -279,7 +279,7 @@
 .workspace-expanded.course-studio .course-tool-review.course-review {height:auto;min-height:0}
 .course-tool-review .review-pages {
   position:sticky; top:var(--strip-top); z-index:12; background:white;
-  display:grid; grid-template-columns:auto minmax(0,1fr) auto auto;
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto auto auto;
   align-items:center; gap:6px; padding:6px; margin-bottom:8px;
   overflow:visible; height:74px; box-sizing:border-box;
 }
@@ -332,4 +332,22 @@
     order:1;max-height:26dvh;overflow:auto;
   }
   .course-tool-review .maker-layout.editor-shell .maker-work {order:2}
+}
+
+.course-studio .course-actions .handoff-context,
+.course-studio .course-actions > .handoff-tools {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+.course-studio .course-actions .handoff-context {font-size:13px;gap:12px}
+.course-studio .course-actions > .handoff-tools {margin-left:auto}
+.course-studio .course-actions .btn {min-height:36px;border-radius:9px;white-space:nowrap}
+.course-studio .course-actions > .handoff-tools > .btn-primary {background:#006fda;color:white;border-color:#006fda}
+.course-studio .course-actions > .handoff-tools > .btn-primary:hover {background:#0058b4}
+.course-tool-review .review-pages .strip-delete {color:#677282;font-size:13px}
+.course-tool-review .review-pages .strip-delete:enabled:hover,
+.course-tool-review .review-pages .strip-delete:focus-visible {color:#b42318;background:#fff2f0;border-color:#efb6b0}
+@media(max-width:600px) {
+  .course-studio .course-actions > .handoff-tools {margin-left:0;gap:5px}
+  .course-studio .course-actions .btn {font-size:12px;padding:6px 8px}
+  .course-tool-review .review-pages {gap:3px;padding-inline:3px}
 }

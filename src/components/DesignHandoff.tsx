@@ -8,7 +8,9 @@ import { ArrowRight, Check, ClipboardList, Send, X } from "lucide-react";
 type Revision<T> = { label: string; snapshot: T };
 
 
-export function DesignHandoff<T>({ children, kind, takeSnapshot, restoreSnapshot, enterEditor, initialNotes, preparing, prepare, styleDraft, disabled = false }: {
+export function DesignHandoff<T>({ children, kind, navigation, exportAction, takeSnapshot, restoreSnapshot, enterEditor, initialNotes, preparing, prepare, styleDraft, disabled = false }: {
+  navigation?: React.ReactNode;
+  exportAction?: React.ReactNode;
   preparing?: boolean;
   prepare?: () => boolean;
   styleDraft?: () => void;
@@ -102,12 +104,14 @@ export function DesignHandoff<T>({ children, kind, takeSnapshot, restoreSnapshot
         <small>{phase==="draft" ? "담당자와 요청 내용을 확인한 뒤에만 요청이 접수됩니다." : "이미 진행 중이거나 확정된 작업입니다."}</small>
       </div>
     </dialog>
-    <div className="handoff-toolbar">
-      <span className="handoff-status" role="status">{phases[phase]}</span>
+    <div className={navigation ? "handoff-toolbar course-actions" : "handoff-toolbar"}>
+      <span className="handoff-context">{navigation}<span className="handoff-status" role="status">{phases[phase]}</span></span>
       <span className="handoff-tools">
         <TeamWorkPanel local={saved} saveHere={store} kind={kind} takeSnapshot={takeSnapshot} restoreSnapshot={restoreSnapshot} enterEditor={enterEditor} initialNotes={initialNotes} disabled={disabled}/>
-        {!preparing && phase === "draft" && <button className="btn" type="button" disabled={disabled} onClick={() => {if(window.confirm("현재 편집본을 최종 확정할까요?")) approve()}}><Check size={15}/> 직접 확정</button>}
-        {(!preparing || phase !== "draft") && requestButton}
+        {exportAction}
+        {navigation && (!preparing || phase !== "draft") && requestButton}
+        {!preparing && phase === "draft" && <button className={navigation ? "btn btn-primary" : "btn"} type="button" disabled={disabled} onClick={() => {if(window.confirm("현재 편집본을 최종 확정할까요?")) approve()}}><Check size={15}/> {navigation ? "최종 확정" : "직접 확정"}</button>}
+        {!navigation && (!preparing || phase !== "draft") && requestButton}
       </span>
     </div>
     {demo && notice && <small role="status">{notice}</small>}
