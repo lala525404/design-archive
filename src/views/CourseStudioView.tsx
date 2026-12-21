@@ -1,3 +1,6 @@
+import { DesignMakerView, type SlideArt } from "./DesignMakerView";
+import { renderDesignSvg, type DesignObject } from "../lib/designEditor";
+import "./design-maker.css";
 import { DesignHandoff } from "../components/DesignHandoff";
 import { useExpandedWorkspace, WorkspaceExpandButton } from "../components/WorkspaceExpand";
 import { FONT_OPTIONS, FontFamily, fontStack, embeddedFontCss, fontWeights, nearestFontWeight, WEIGHT_LABELS } from "../lib/fonts";
@@ -21,7 +24,7 @@ const COURSE_REVIEW_GUIDE = [
   { title: "화면에서 바로 수정", description: "제목, 본문 또는 표의 셀을 눌러 수정하세요." },
   { title: "페이지 추가와 저장", description: "페이지 추가에서 구성을 고를 수 있어요. 인쇄 화면을 통해 PDF로 저장할 수 있습니다." },
 ];
-type Slide = { sourceAspect?: number; id: number; title: string; body: string; layout: "basic" | "split" | "reference"; variant?: SlideVariant; table?: string[][]; tableHeaderColor?: string; tableHeaderOpacity?: number; tableBodyColor?: string; tableBodyOpacity?: number };
+type Slide = { art?: SlideArt; sourceAspect?: number; id: number; title: string; body: string; layout: "basic" | "split" | "reference"; variant?: SlideVariant; table?: string[][]; tableHeaderColor?: string; tableHeaderOpacity?: number; tableBodyColor?: string; tableBodyOpacity?: number };
 const makeSlide = (id: number): Slide => ({ id, title: "", body: "", layout: "basic" });
 export const SAMPLE_PAGE_COUNT = 5;
 export const slideTemplates: { variant: SlideVariant; label: string; description: string }[] = [
@@ -60,6 +63,51 @@ function referencePalette(asset?: DesignAsset): CoursePalette | undefined {
   return { background: asset.bgColor, accent: asset.accentColor, ink: luminance > .179 ? "#000000" : "#ffffff" };
 }
 
+function pageSvg(a: SlideArt) {
+  return renderDesignSvg(a.width,a.height,a.background,a.objects,a.backgroundOpacity,a.backgroundImage);
+}
+
+function makeArt(slide: Slide, palette?: CoursePalette | null): SlideArt {
+  const ratio = slide.sourceAspect || 16/9;
+  const width = Math.round(Math.min(1200, 1800*ratio)), height = Math.round(width/ratio);
+  const objects: DesignObject[] = [];
+  const cover = slide.layout==="reference" && (slide.variant==="cover" || slide.variant==="section");
+  const ink = palette?.ink ?? (cover ? "#ffffff" : "#162947");
+  const accent = palette?.accent ?? (cover ? "#ffde76" : "#3876e7");
+  const base = {rotation:0,flipped:false};
+  function text(id:string, value:string, left:number, top:number, w:number, h:number, size:number, weight:number) {
+    let lines:string[] = [];
+    // Break by Unicode code point, including long Korean lines without spaces.
+    for (;size>1;size--) {
+      const limit = Math.max(1,Math.floor(w/(size*1.1)));
+      lines = value.split("\n").flatMap(line=>{
+        const chars = Array.from(line);
+        return Array.from({length:Math.max(1,Math.ceil(chars.length/limit))},(_,i)=>chars.slice(i*limit,(i+1)*limit).join(""));
+      });
+      if(lines.length*size*1.25<=h) break;
+    }
+    const box = Math.min(h,lines.length*size*1.25);
+    objects.push({...base,id,kind:"text",text:lines.join("\n"),textAlign:"left",color:ink,
+      x:left+w/2,y:top+box/2,width:w,height:box,fontSize:size,fontWeight:weight});
+  }
+  if (cover) {
+    const d=Math.min(width,height)*.26;
+    objects.push({...base,id:"cover-circle",kind:"circle",width:d,height:d,x:width*.81,y:height*.72,color:accent});
+  }
+  text("course-title",slide.title,width*.06,height*.08,width*.88,height*.19,48,800);
+  objects.push({...base,id:"rule",kind:"rect",color:accent,x:width*.12,y:height*.29,width:width*.12,height:6});
+  if(slide.variant==="table" && slide.table?.length){
+    const rows = slide.table;
+    const w=width*.88/Math.max(1,...rows.map(r=>r.length)), h=height*.57/rows.length;
+    rows.forEach((row,r)=>row.forEach((value,c)=>{
+      const x=width*.06+c*w,y=height*.35+r*h;
+      objects.push({...base,id:"cell-"+r+"-"+c,kind:"rect",x:x+w/2,y:y+h/2,width:w-2,height:h-2,color:accent,opacity:r===0 ? .25 : .09});
+      text("value-"+r+"-"+c,value,x+w*.04,y+h*.12,w*.92,h*.76,24,r===0?700:400);
+    }));
+  } else text("course-body",slide.body,width*.06,height*.35,width*(cover ? .56 : .88),height*.57,30,400);
+  return {width,height,objects,background:palette?.background ?? (cover ? "#3666bc" : "#ffffff"),backgroundOpacity:1,backgroundImage:undefined};
+}
+
 export function tableCellBackground(slide: Slide, header: boolean): string {
   const source = (header ? slide.tableHeaderColor : slide.tableBodyColor) || (header ? "#EEF4FF" : "#FFFFFF");
   const color = /^#[0-9a-f]{6}$/i.test(source) ? source : "#FFFFFF";
@@ -71,7 +119,7 @@ export function CourseSlidePreview({ slide, pageNumber, editable = false, onUpda
   const pageRef = useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     const page = pageRef.current;
-    if (!page || !slide.sourceAspect || palette) return;
+    if (slide.art || !page || !slide.sourceAspect || palette) return;
     const inner = page.querySelector<HTMLElement>(".course-preview-inner")!;
     const fit = () => {
       if (!page.clientWidth || !page.clientHeight) return;
@@ -99,7 +147,8 @@ export function CourseSlidePreview({ slide, pageNumber, editable = false, onUpda
       inner.style.removeProperty("font-size");
       delete page.dataset.overflow;
     };
-  }, [slide.id, slide.sourceAspect, slide.title, slide.body, palette]);
+  }, [slide.art, slide.id, slide.sourceAspect, slide.title, slide.body, palette]);
+  if (slide.art) return <img alt={slide.title || "교안 페이지"} style={{width:"100%",height:"auto"}} src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(pageSvg(slide.art))}/>;
   return <div key={slide.id} ref={pageRef} data-manuscript={slide.sourceAspect && !palette ? "true" : undefined} className={courseSlideClassName(palette ? { ...slide, layout: "reference", variant: slide.variant || "body" } : slide)} style={palette ? { "--course-ref-bg": palette.background, "--course-ref-accent": palette.accent, "--course-ref-ink": palette.ink } as React.CSSProperties : undefined}>
     <div className="course-preview-inner">
       <span>학습 교안 · {String(pageNumber).padStart(2, "0")}</span>
@@ -136,6 +185,8 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   const [courseFontWeight, setCourseFontWeight] = useState<number | null>(null);
   const [sourceFile, setSourceFile] = useState<File | null>(null);
   const [sampleSource, setSampleSource] = useState(false);
+  const [revision,setRevision] = useState(0);
+  const [useTools,setUseTools] = useState(false);
   const [samplePreview, setSamplePreview] = useState(false);
   const [stage, setStage] = useState<"preview" | "progress" | "review">("preview");
   const [sourceError, setSourceError] = useState("");
@@ -168,7 +219,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
       if (request !== importRequest.current) return;
       onResetSample?.();
       setSampleSource(false);
-      setSamplePreview(false);
+      setUseTools(false); setSamplePreview(false);
       setSourceFile(file);
       setPaletteReferenceId("");
       setSlides(content.map((page, index) => ({ ...page, id: index + 1, layout: "basic" })));
@@ -243,10 +294,11 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   const update = (patch: Partial<Slide>) => setSlides(previous => previous.map(s => s.id === current.id ? { ...s, ...patch } : s));
   const addSlide = (variant: SlideVariant) => {
     const id = Math.max(0, ...slides.map(s => s.id)) + 1;
-    setSlides(previous => [...previous, makeTemplateSlide(variant, id)]);
+    setSlides(previous => [...previous, {...makeTemplateSlide(variant, id),sourceAspect: current.sourceAspect}]);
     setCurrentId(id);
     setShowTemplates(false);
   };
+  const rich = Boolean(slides.some(s=>s.art) || current.art || useTools || palette || samplePreview || current.layout==="reference");
   const removeSlide = () => {
     if (slides.length === 1) return;
     if (!window.confirm("현재 페이지를 삭제할까요? 삭제한 내용은 되돌릴 수 없습니다.")) return;
@@ -268,7 +320,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
     const printBody = (slide: Slide) => slide.variant === "table" && slide.table
       ? `<table>${slide.table.map((row, index) => `<tr>${row.map(cell => index === 0 ? `<th style="background-color:${tableCellBackground(slide, true)}">${escapeHtml(cell)}</th>` : `<td style="background-color:${tableCellBackground(slide, false)}">${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")}</table>`
       : `<p>${escapeHtml(slide.body || "학습 내용을 입력해 주세요")}</p>`;
-    const pages = slides.map((slide, index) => (palette || slide.layout === "reference")
+    const pages = slides.map((slide, index) => slide.art ? `<article style="padding:0;display:grid;place-items:center"><img style="width:100%;height:96vh;object-fit:contain" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(pageSvg(slide.art))}"></article>` : (palette || slide.layout === "reference")
       ? `<article class="reference ${slide.variant || ""}"><div class="reference-hero"><div class="kicker">학습 교안 · ${String(index + 1).padStart(2, "0")}</div><h1>${escapeHtml(slide.title || "제목을 입력해 주세요")}</h1><span class="reference-circle"></span></div><div class="reference-body">${printBody(slide)}<div class="reference-chips"><i></i><i></i><i></i></div></div></article>`
       : `<article class="${slide.layout}"><div class="kicker">학습 교안 · ${String(index + 1).padStart(2, "0")}</div><h1>${escapeHtml(slide.title || "제목을 입력해 주세요")}</h1><div class="line"></div>${printBody(slide)}</article>`).join("");
     let fontCss: string;
@@ -278,12 +330,15 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
     } catch { win.close(); setPrintError("글꼴을 불러오지 못했어요. 다시 시도해 주세요."); return; }
     win.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>교안 미리보기</title><style>${fontCss}${courseFontWeight === null ? "" : `article :is(h1,p,span,div,th,td){font-weight:${courseFontWeight}!important}`}@page{size:landscape;margin:0}*{box-sizing:border-box}body{margin:0;font-family:${fontStack(courseFont)}}article{min-height:100vh;padding:7%;page-break-after:always;print-color-adjust:exact;-webkit-print-color-adjust:exact}article:last-child{page-break-after:auto}.kicker{font-size:15px;color:#246bfd;font-weight:700}h1{font-size:46px;margin:32px 0 24px;word-break:keep-all}.line{width:55px;height:5px;background:#246bfd;margin-bottom:35px}p{font-size:24px;line-height:1.7;white-space:pre-wrap;word-break:keep-all}.split{background:linear-gradient(90deg,#f4f7ff 36%,white 36%)}article.reference{padding:0}.reference-hero{position:relative;background:${palette?.background || "#6e9bf7"};color:${palette?.ink || "white"};padding:6% 7%;min-height:42vh}.reference-hero h1{position:relative;z-index:1;color:${palette?.ink || "white"};max-width:72%;font-size:54px}.reference-hero .kicker{color:${palette?.ink || "white"}}.reference-circle{position:absolute;right:8%;top:15%;width:120px;height:120px;border-radius:50%;background:${palette?.accent || "#f5cc55"}}.reference-body{padding:3% 7%}.reference-body p{font-size:22px;margin:0}.reference-chips{display:flex;gap:12px;margin-top:20px}.reference-chips i{width:54px;height:35px;border-radius:5px;background:${palette?.accent || "#f5cc55"}}.reference-chips i:nth-child(2){background:${palette?.background || "#6e9bf7"}}.reference-chips i:nth-child(3){background:#efeae4}.reference.cover,.reference.section{background:${palette?.background || "#6e9bf7"}}.reference.cover .reference-body,.reference.section .reference-body{background:${palette?.background || "#6e9bf7"};color:${palette?.ink || "white"}}table{border-collapse:collapse;width:100%;font-size:18px}th,td{border:1px solid #d4dbe5;text-align:left;padding:8px 12px}.reference.cover .reference-chips i:nth-child(2){background:white}h1,p,td,th{overflow-wrap:anywhere}h1{white-space:pre-wrap}</style></head><body>${pages}</body></html>`);
     win.document.close();
+    await Promise.all(Array.from(win.document.images, image=>image.decode().catch(()=>undefined)));
     await win.document.fonts.ready;
     win.focus();
     win.print();
   };
   const takeHandoffSnapshot = () => ({ slides, currentId, courseFont, courseFontWeight, referenceIds, paletteReferenceId, instructions, exclusions });
   const restoreHandoffSnapshot = (snapshot: ReturnType<typeof takeHandoffSnapshot>) => {
+    setRevision(n=>n+1);
+    setUseTools(false);
     setSlides(snapshot.slides);
     setCurrentId(snapshot.currentId);
     setCourseFont(snapshot.courseFont);
@@ -297,7 +352,7 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
     <main className={`page-shell course-studio${workspace.expanded ? " workspace-expanded" : ""}`}>
       <div className="course-title-row">
       <span className="workspace-expanded-label">교안 작업 화면</span>
-      <PageTitle title={stage === "preview" ? "교안 만들기" : stage === "progress" ? "교안 제작 상태" : "교안 검토 · 내용 수정"} subtitle={stage === "preview" ? "원고를 확인하고 제작 방식을 선택하세요. 참고 디자인과 작업 방향은 선택 사항입니다." : stage === "progress" ? "샘플 제작 흐름을 체험해 보세요." : "페이지를 선택하고 제목이나 내용을 직접 수정해 보세요."} onBack={stage === "preview" ? onBack : () => setStage("preview")} />
+      <PageTitle title={stage === "preview" ? "교안 만들기" : stage === "progress" ? "교안 제작 상태" : "교안 검토 · 내용 수정"} subtitle={stage === "preview" ? "원고를 확인하고 제작 방식을 선택하세요. 참고 디자인과 작업 방향은 선택 사항입니다." : stage === "progress" ? "샘플 제작 흐름을 체험해 보세요." : "페이지를 선택하고 내용과 디자인을 수정하세요."} onBack={stage === "preview" ? onBack : () => setStage("preview")} />
         {stage === "preview" && <nav className="course-progress course-progress-top" aria-label="교안 제작 진행 단계">
           {([
             { key: "source", label: "교안", complete: Boolean(sourceFile || sampleSource) },
@@ -426,13 +481,29 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
           <div className="progress-caption"><strong>{sampleJob.progress} / {SAMPLE_PAGE_COUNT}페이지</strong><span>{sampleJob.status === "complete" ? "샘플 준비 완료" : "샘플 체험 중"}</span></div>
           <div className="progress-actions">{sampleJob.status === "complete" ? <button type="button" className="btn btn-primary" onClick={() => setStage("review")}>교안 확인하기</button> : <p>다른 메뉴로 이동하면 완료 시 알림이 표시됩니다.</p>}<button type="button" className="btn" onClick={() => setStage("preview")}>디자인 확인으로 돌아가기</button></div>
         </section>
+      </> : rich ? <>
+        <div className="review-stage-bar" style={{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"}}>
+          <button type="button" className="review-back" onClick={()=>setStage("preview")}>← 제작 설정</button>
+          <select aria-label="편집할 교안 페이지" value={current.id} onChange={e=>setCurrentId(Number(e.target.value))} style={{maxWidth:"36%",padding:8}}>
+            {slides.map((item,i)=><option key={item.id} value={item.id}>{i+1} / {slides.length} · {item.art?.objects.find(o=>o.id==="course-title")?.text || item.title || "빈 페이지"}</option>)}
+          </select>
+          <select aria-label="교안 페이지 추가" value="" onChange={e=>addSlide(e.target.value as SlideVariant)} style={{padding:8}}>
+            <option value="" disabled>＋ 페이지 추가</option>
+            {slideTemplates.map(t=><option key={t.variant} value={t.variant}>{t.label}</option>)}
+          </select>
+          <button type="button" className="btn" onClick={removeSlide} disabled={slides.length===1}>페이지 삭제</button>
+          <button type="button" className="btn" onClick={print}>전체 교안 인쇄 · PDF 저장</button>
+        </div>
+        <small role="status">{printError || "도구창의 내보내기는 현재 페이지만 저장합니다. 전체 교안은 상단에서 저장하세요."}</small>
+        <DesignMakerView key={revision+"-"+current.id} initialStage="edit" visible={visible} allAssets={allAssets}
+          pageArt={current.art ?? makeArt(current,palette)} onArtChange={art=>update({art})} onBack={()=>setStage("preview")}/>
       </> : <>
         {palettePicker}
         <div className="review-stage-bar"><button type="button" className="review-back" onClick={() => setStage("preview")}><ArrowLeft size={16}/> 디자인 확인으로 돌아가기</button><span>수정한 내용은 이 화면을 오가도 유지됩니다.</span></div>
         <div className="course-notice"><FileText size={18}/><span>{samplePreview ? "미리 제작한 샘플 5장입니다. 실제 전체 교안 자동 생성은 아직 연결되지 않았어요." : sourceFile ? "가져온 교안의 제목과 본문을 편집할 수 있어요." : "기본 교안을 직접 편집하는 화면입니다."}</span></div>
         <div className="course-review">
           <aside className="review-pages" aria-label="교안 페이지"><h2>페이지 <span>{slides.length}</span></h2><div className="review-pages-list">{slides.map((slide, index) => <button key={slide.id} type="button" className={slide.id === current.id ? "active" : ""} aria-pressed={slide.id === current.id} onClick={() => setCurrentId(slide.id)}><div className="review-thumb"><CourseSlidePreview slide={slide} pageNumber={index + 1} palette={palette}/></div><span className="review-page-label"><small>{String(index + 1).padStart(2, "0")}</small><strong>{slide.title || "새 페이지"}</strong></span></button>)}</div><button type="button" className="review-add" aria-expanded={showTemplates} aria-controls="page-template-picker" onClick={() => setShowTemplates(open => !open)}><Plus size={16}/> 페이지 추가</button>{showTemplates && <div className="page-template-picker" id="page-template-picker"><p>추가할 페이지를 선택하세요</p>{slideTemplates.map(template => <button type="button" key={template.variant} onClick={() => addSlide(template.variant)}><span className={`page-template-mark mark-${template.variant}`} aria-hidden="true"/><span><strong>{template.label}</strong><small>{template.description}</small></span></button>)}</div>}</aside>
-          <section className="review-work" aria-label="페이지 내용 편집"><div className="review-topline"><div><strong>{slides.findIndex(s => s.id === current.id) + 1}페이지</strong><span>제목·내용이나 표의 셀을 눌러 수정하세요</span></div><div className="editor-heading-actions">{fontPicker}<EditorGuide guideId="course-review" steps={COURSE_REVIEW_GUIDE} active={visible && stage === "review"}/><button type="button" className="course-remove" onClick={removeSlide} disabled={slides.length === 1}><Trash2 size={15}/> 페이지 삭제</button></div></div>{current.variant === "table" && <div className="course-table-settings" aria-label="표 배경 설정">{([ ["머리글", "tableHeaderColor", "tableHeaderOpacity", "#EEF4FF", 1], ["본문", "tableBodyColor", "tableBodyOpacity", "#FFFFFF", 1] ] as const).map(([name, colorKey, opacityKey, defaultColor, defaultOpacity]) => <div className="course-table-fill" key={name}><label>{name} 배경<input type="color" aria-label={`표 ${name} 배경색`} value={current[colorKey] || defaultColor} onChange={event => update({[colorKey]:event.target.value, [opacityKey]: current[opacityKey] ?? 1})}/></label><label>{name} 투명도 <strong>{Math.round((1 - (current[opacityKey] ?? defaultOpacity)) * 100)}%</strong><input type="range" aria-label={`표 ${name} 배경 투명도`} min="0" max="100" value={Math.round((1 - (current[opacityKey] ?? defaultOpacity)) * 100)} onChange={event => update({[opacityKey]:1 - Number(event.target.value) / 100})}/></label></div>)}</div>}<div className="review-canvas">{slidePreview(true)}</div><div className="review-actions"><p>수정한 내용은 새로고침하면 사라집니다.</p><button type="button" className="btn btn-primary" onClick={print}><Printer size={16}/> 인쇄 · PDF 저장</button></div><p role="status" className="course-error">{printError}</p></section>
+          <section className="review-work" aria-label="페이지 내용 편집"><div className="review-topline"><div><strong>{slides.findIndex(s => s.id === current.id) + 1}페이지</strong><span>제목·내용이나 표의 셀을 눌러 수정하세요</span></div><div className="editor-heading-actions"><button type="button" className="btn" onClick={()=>setUseTools(true)}>디자인 도구 열기</button>{fontPicker}<EditorGuide guideId="course-review" steps={COURSE_REVIEW_GUIDE} active={visible && stage === "review"}/><button type="button" className="course-remove" onClick={removeSlide} disabled={slides.length === 1}><Trash2 size={15}/> 페이지 삭제</button></div></div>{current.variant === "table" && <div className="course-table-settings" aria-label="표 배경 설정">{([ ["머리글", "tableHeaderColor", "tableHeaderOpacity", "#EEF4FF", 1], ["본문", "tableBodyColor", "tableBodyOpacity", "#FFFFFF", 1] ] as const).map(([name, colorKey, opacityKey, defaultColor, defaultOpacity]) => <div className="course-table-fill" key={name}><label>{name} 배경<input type="color" aria-label={`표 ${name} 배경색`} value={current[colorKey] || defaultColor} onChange={event => update({[colorKey]:event.target.value, [opacityKey]: current[opacityKey] ?? 1})}/></label><label>{name} 투명도 <strong>{Math.round((1 - (current[opacityKey] ?? defaultOpacity)) * 100)}%</strong><input type="range" aria-label={`표 ${name} 배경 투명도`} min="0" max="100" value={Math.round((1 - (current[opacityKey] ?? defaultOpacity)) * 100)} onChange={event => update({[opacityKey]:1 - Number(event.target.value) / 100})}/></label></div>)}</div>}<div className="review-canvas">{slidePreview(true)}</div><div className="review-actions"><p>수정한 내용은 새로고침하면 사라집니다.</p><button type="button" className="btn btn-primary" onClick={print}><Printer size={16}/> 인쇄 · PDF 저장</button></div><p role="status" className="course-error">{printError}</p></section>
         </div>
       </>}
       </DesignHandoff>
