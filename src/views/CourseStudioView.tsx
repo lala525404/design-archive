@@ -20,7 +20,7 @@ const COURSE_PREVIEW_GUIDE = [
   { title: "원하는 방향 적기", description: "‘방향’에서 반영할 점과 제외할 점을 적어요. 샘플 버튼으로 화면 흐름도 살펴볼 수 있습니다." },
 ];
 const COURSE_REVIEW_GUIDE = [
-  { title: "수정할 페이지 선택", description: "왼쪽 목록에서 페이지를 선택하면 가운데에서 내용을 확인할 수 있어요." },
+  { title: "수정할 페이지 선택", description: "상단에서 슬라이드를 선택하고 왼쪽 도구로 편집하세요." },
   { title: "화면에서 바로 수정", description: "요소·차트·배경을 추가하거나 개체를 선택해 편집하세요." },
   { title: "페이지 추가와 저장", description: "페이지 추가에서 구성을 고를 수 있어요. 인쇄 화면을 통해 PDF로 저장할 수 있습니다." },
 ];
@@ -264,6 +264,18 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
   const matches = allAssets.filter(asset => !query || [asset.id, asset.title, asset.project, asset.requestNo || "", asset.type].some(value => value.toLocaleLowerCase().includes(query)));
   const visibleReferences = matches.slice(referencePage * 4, referencePage * 4 + 4);
   const current = slides.find(slide => slide.id === currentId) || slides[0];
+  const strip = useRef<HTMLDivElement>(null);
+  const pageIndex = slides.indexOf(current);
+  React.useLayoutEffect(() => {
+    const list = strip.current;
+    const active = list?.querySelector<HTMLElement>(".active");
+    if (!list || !active) return;
+    const item = active.getBoundingClientRect(), bounds = list.getBoundingClientRect();
+    if (item.left < bounds.left) list.scrollLeft += item.left - bounds.left;
+    else if (item.right > bounds.right) list.scrollLeft += item.right - bounds.right;
+  }, [stage, current.id, pageIndex, visible, workspace.expanded]);
+  const selectPage = (id: number) => { setShowTemplates(false); setCurrentId(id); };
+
   useEffect(() => {
     onCourseVisibilityChange?.(visible);
     return () => onCourseVisibilityChange?.(false);
@@ -493,7 +505,19 @@ export function CourseStudioView({ onBack, allAssets, sampleJob = idleJob, onSta
         </div>
         {printError && <small role="alert">{printError}</small>}
         <div className="course-review course-tool-review">
-          <aside className="review-pages" aria-label="교안 페이지"><h2>페이지 <span>{slides.length}</span></h2><div className="review-pages-list">{slides.map((slide, index) => <button key={slide.id} type="button" className={slide.id === current.id ? "active" : ""} aria-pressed={slide.id === current.id} onClick={() => setCurrentId(slide.id)}><div className="review-thumb"><CourseSlidePreview slide={slide} pageNumber={index + 1} palette={palette}/></div><span className="review-page-label"><small>{String(index + 1).padStart(2, "0")}</small><strong>{slide.art?.objects.find(o=>o.id==="course-title")?.text || slide.title || "새 페이지"}</strong></span></button>)}</div><button type="button" className="review-add" aria-expanded={showTemplates} aria-controls="page-template-picker" onClick={() => setShowTemplates(open => !open)}><Plus size={16}/> 페이지 추가</button>{showTemplates && <div className="page-template-picker" id="page-template-picker"><p>추가할 페이지를 선택하세요</p>{slideTemplates.map(template => <button type="button" key={template.variant} onClick={() => addSlide(template.variant)}><span className={`page-template-mark mark-${template.variant}`} aria-hidden="true"/><span><strong>{template.label}</strong><small>{template.description}</small></span></button>)}</div>}</aside>
+          <aside className="review-pages" aria-label="교안 페이지">
+            <button type="button" className="strip-step" aria-label="이전 슬라이드" disabled={pageIndex===0} onClick={()=>selectPage(slides[pageIndex-1].id)}>‹</button>
+            <div ref={strip} className="review-pages-list">
+              {slides.map((slide,index)=>{
+                const label = slide.art?.objects.find(o=>o.id==="course-title")?.text || slide.title || "새 페이지";
+                return <button key={slide.id} type="button" title={label} aria-label={`${index+1}페이지 ${label}`} className={slide.id===current.id?"active":""} aria-pressed={slide.id===current.id} onClick={()=>selectPage(slide.id)}>
+                  <span>{String(index+1).padStart(2,"0")}</span>
+                  <div className="review-thumb"><CourseSlidePreview slide={slide} pageNumber={index+1} palette={palette}/></div>
+                </button>;
+              })}
+            </div>
+            <button type="button" className="strip-step" aria-label="다음 슬라이드" disabled={pageIndex===slides.length-1} onClick={()=>selectPage(slides[pageIndex+1].id)}>›</button>
+            <button type="button" className="review-add" aria-expanded={showTemplates} aria-controls="page-template-picker" onClick={() => setShowTemplates(open => !open)}><Plus size={16}/> 페이지 추가</button>{showTemplates && <div className="page-template-picker" id="page-template-picker"><p>추가할 페이지를 선택하세요</p>{slideTemplates.map(template => <button type="button" key={template.variant} onClick={() => addSlide(template.variant)}><span className={`page-template-mark mark-${template.variant}`} aria-hidden="true"/><span><strong>{template.label}</strong><small>{template.description}</small></span></button>)}</div>}</aside>
           <DesignMakerView key={revision+"-"+current.id} initialStage="edit" visible={visible} allAssets={allAssets}
             pageArt={current.art ?? makeArt(current,palette)} onArtChange={art=>update({art})} onBack={()=>setStage("preview")}/>
         </div>
