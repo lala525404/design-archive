@@ -1,4 +1,4 @@
-import { TeamAccountActions } from "../components/TeamWorkPanel";
+import { TeamAccountActions, TeamWorkNavigation } from "../components/TeamWorkPanel";
 import React, { useMemo, useState } from "react";
 import { ChevronRight, FolderOpen, Menu, Plus, Search, WandSparkles } from "lucide-react";
 import { DesignAsset } from "../types";
@@ -37,6 +37,15 @@ export function LandingView({
   serviceLocked = false, deferToRouter = false,
 }: Props) {
   const [query, setQuery] = useState("");
+  const owner = React.useContext(TeamWorkNavigation)?.owner ?? "guest";
+  const feed = React.useRef<HTMLElement>(null);
+  const [generation, resetFeed] = useState(0);
+  const [term, setTerm] = useState("");
+  function explore(value: string) {
+    if (serviceLocked) return onSearch(value);
+    resetFeed(n=>n+1);setTerm(value);
+    feed.current?.scrollIntoView({block:"start"});
+  }
   const useService = (action: () => void) => {
     if (serviceLocked && !deferToRouter) onOpenTeamWork?.();
     else action();
@@ -71,7 +80,7 @@ export function LandingView({
   }, [recent]);
 
   return (
-    <main className="landing2">
+    <main><div className="landing2" style={{minHeight:0,paddingBottom:26}}>
       <div className="landing2-top-actions">
         {onOpenTeamWork && <TeamAccountActions onOpen={onOpenTeamWork}/>}
         <button type="button" className="landing2-menu" onClick={() => useService(onOpenMenu)} aria-label="전체 메뉴 열기">
@@ -79,7 +88,7 @@ export function LandingView({
         </button>
       </div>
 
-      <section className="hero" aria-label="디자인 자산 검색">
+      <section style={{maxWidth:520}} className="hero" aria-label="디자인 자산 검색">
         <div className="folder">
           <div className="folder-back" aria-hidden="true">
             <span className="folder-back-tab" />
@@ -121,7 +130,7 @@ export function LandingView({
                 role="search"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  useService(() => onSearch(query.trim()));
+                  useService(() => explore(query.trim()));
                 }}
               >
                 <input
@@ -151,7 +160,7 @@ export function LandingView({
           )}
           <button
             className={`hero-pill ${canUpload ? "" : "hero-pill--primary"}`}
-            onClick={() => useService(() => onSearch(""))}
+            onClick={() => useService(() => explore(""))}
           >
             둘러보기
             <ChevronRight size={16} strokeWidth={2.4} />
@@ -172,7 +181,140 @@ export function LandingView({
           <ChevronRight size={14} strokeWidth={2.4} />
         </button>
       </section>
+      </div>
+      <section ref={feed} aria-label="디자인 둘러보기">
+        <Discovery key={(serviceLocked?"public":owner)+":"+generation} items={recent} owner={serviceLocked?"public":owner} locked={serviceLocked} term={term} setTerm={setTerm} open={onSelectAsset} advanced={onSearch}/>
+      </section>
     </main>
   );
 }
 
+
+function matches(a:DesignAsset, words:string[]) {
+  const index=[a.title,a.project,a.type,a.service,a.course,a.designer,a.year,a.fileName,a.requestNo,...a.hashtags].join(" ").toLowerCase();
+  return words.reduce((n,w)=>n+Number(index.includes(w)),0);
+}
+
+function affinity(a:DesignAsset,b:DesignAsset){
+  return Number(a.type===b.type)*2 + Number(!!a.project && a.project===b.project && a.service===b.service)*3
+    + a.hashtags.filter(t=>b.hashtags.includes(t)).length*3 + Number(a.accentColor===b.accentColor);
+}
+
+function Discovery({items,owner,locked,term,setTerm,open,advanced}:{
+  items:DesignAsset[];owner:string;locked:boolean;term:string;setTerm:(v:string)=>void;open:Props["onSelectAsset"];advanced:Props["onSearch"]
+}){
+  const key="archive:pins:"+owner;
+  const [pins,save]=useState<string[]>(()=>{
+    try{const v=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(v)?v:[]}catch{return []}
+  });
+  const [only,filter]=useState(false);
+  const [stack,visit]=useState<string[]>([]);
+  const [notice,say]=useState("");
+  const bar=React.useRef<HTMLDivElement>(null);
+  const zoom=React.useRef<HTMLDialogElement>(null);
+  const offset=React.useRef(0);
+  React.useLayoutEffect(()=>{
+    const saved=history.state?.archiveFeed;
+    if(saved?.key===key&&!locked){
+      setTerm(saved.term);filter(saved.only);visit(saved.stack);offset.current=saved.offset;
+      const state={...history.state};delete state.archiveFeed;history.replaceState(state,"");
+    }
+  },[key,locked,setTerm]);
+  function openFile(id:string){
+    history.replaceState({...history.state,archiveFeed:{key,term,only,stack,offset:offset.current}},"");
+    open(id);
+  }
+  const current=items.find(a=>a.id===stack[stack.length-1]);
+  const words=term.toLowerCase().split(/[\s,#]+/).filter(Boolean);
+  const visible=items.filter(a=>!only||pins.includes(a.id));
+  const results=current ? items.filter(a=>a!==current && affinity(current,a)>0).sort((a,b)=>affinity(current,b)-affinity(current,a)):
+    words.length ? visible.map(a=>({a,n:matches(a,words)})).filter(x=>x.n).sort((a,b)=>b.n-a.n).map(x=>x.a):visible;
+  function focusFeed(){
+    const el=bar.current?.parentElement;
+    requestAnimationFrame(()=>el?.scrollIntoView({block:"start"}));
+  }
+  function browse(q:string,saved=false){
+    visit([]);filter(saved);setTerm(q);say("");focusFeed()
+  }
+  function select(a:DesignAsset){
+    if(locked)return open(a.id);
+    if(!current)offset.current=window.scrollY;
+    visit([...stack,a.id]);say("");focusFeed()
+  }
+  function leave(all=false){
+    visit(all?[]:stack.slice(0,-1));say("");
+    if(all||stack.length===1)requestAnimationFrame(()=>window.scrollTo(0,offset.current));
+    else focusFeed()
+  }
+  function pin(id:string){
+    if(locked)return open(id);
+    const next=pins.includes(id)?pins.filter(i=>i!==id):[...pins,id];
+    save(next);say("");
+    try{localStorage.setItem(key,JSON.stringify(next))}catch{say("현재 화면에서만 저장됩니다.")}
+  }
+  const visual=(a:DesignAsset)=>a.imageUrl?<img loading="lazy" src={a.imageUrl} alt={a.title}/>:<DesignThumbnail asset={a}/>;
+  return <div className="discover">
+    <style>{`
+    .discover{padding:0 3vw 60px;max-width:1900px;margin:auto;overflow-wrap:anywhere}
+    .discover button{cursor:pointer}
+    .discover .tools{position:sticky;top:0;z-index:12;background:white;padding:14px 0;box-shadow:0 -1px #eee;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .discover .tools input{background:#f3f5f8;border-radius:24px;padding:12px 20px;min-width:160px;flex:1}
+    .discover .pill{border-radius:22px;background:#f3f5f8;padding:10px 15px;font-size:14px;font-weight:600}
+    .discover .pill:hover,.discover .pill[aria-pressed=true]{color:white;background:#076bdb}
+    .discover .tiles{columns:235px;column-gap:16px}
+    .discover .tile{break-inside:avoid;padding-bottom:18px}
+    .discover .artwork,.discover img,.discover .design-thumbnail,.discover .design-thumbnail svg{width:100%;height:auto;display:block;padding:0;border-radius:14px}
+    .discover .artwork{overflow:hidden;background:#f3f5f8;max-height:520px}
+    .discover .artwork:hover{filter:brightness(.92)}
+    .discover .caption{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:14px;font-weight:600;padding:6px 2px}
+    .discover .caption button:first-child{text-align:left}
+    .discover .caption button:last-child{font-size:22px;color:#076bdb;padding:0 6px}
+    .discover .pair{display:grid;grid-template-columns:53% 1fr;gap:24px;align-items:start}
+    .discover .panel{position:sticky;top:90px}
+    .discover .info{display:grid;grid-template-columns:55% 1fr;border:1px solid #ddd;border-radius:16px;max-height:calc(100dvh - 202px);overflow:auto}
+    .discover .info .artwork{align-self:start;max-height:none}
+    .discover .meta{padding:20px;line-height:1.7}
+    .discover h2{font-size:21px;font-weight:700;margin-bottom:12px}
+    .discover .meta button{margin:5px 5px 6px 0}
+    .discover .filelink{margin-top:12px;width:100%;background:#eef5ff;color:#075abb;padding:17px 20px;border-radius:15px;text-align:left;font-weight:bold}
+    .discover .filelink small{display:block;font-weight:400;margin-top:4px}
+    .discover dialog{margin:auto;border:0;border-radius:16px;width:min(860px,95vw);max-height:92dvh}
+    .discover dialog::backdrop{background:#000a}
+    @media(max-width:950px){.discover .pair{display:block}.discover .panel{position:static;margin-bottom:20px}.discover .info{max-height:none}.discover .tools{position:static}.discover .tiles{columns:2}}
+    @media(max-width:600px){.discover .info{display:block}.discover .tools input{flex-basis:100%}.discover .tiles{column-gap:10px}}
+    `}</style>
+    <div className="tools" ref={bar}>
+      {current&&<button className="pill" onClick={()=>leave()}>← 이전</button>}
+      {current&&stack.length>1&&<button onClick={()=>leave(true)}>목록으로</button>}
+      <input type="search" aria-label="피드 검색" placeholder="프로젝트, 유형, 디자이너, 태그 검색" value={term} onChange={e=>browse(e.target.value,only)}/>
+      <button className="pill" onClick={()=>browse("")}>전체</button>
+      <button className="pill" aria-pressed={only} onClick={()=>locked?advanced(""):browse("",!only)}>내 스크랩</button>
+      <button className="pill" onClick={()=>advanced(term)}>상세 검색 ↗</button>
+    </div>
+    <div role="status">{notice}</div>
+    <div className={current?"pair":""}>
+    {current&&<div className="panel">
+      <div className="info">
+        <button className="artwork" aria-label="이미지 확대" onClick={()=>zoom.current?.showModal()}>{visual(current)}</button>
+        <div className="meta"><h2>{current.title}</h2>
+          <p>{serviceName(current.service)} · {current.year} · {current.type}</p>
+          <p>{current.designer} · {current.version}</p>
+          {current.hashtags.map(t=><button key={t} className="pill" onClick={()=>browse(t)}>#{t.replace(/^#/,"")}</button>)}
+          <hr style={{margin:"16px 0"}}/>
+          <button className="pill" aria-pressed={pins.includes(current.id)} onClick={()=>pin(current.id)}>{pins.includes(current.id)?"저장됨":"스크랩"}</button>
+          {current.filePath&&<><button className="pill" onClick={async()=>{try{await navigator.clipboard.writeText(current.filePath);say("경로를 복사했습니다.")}catch{window.prompt("경로 복사",current.filePath)}}}>경로 복사</button><p>{current.filePath}</p></>}
+        </div>
+      </div>
+      <button className="filelink" onClick={()=>openFile(current.id)}>파일 자세히 보기 →<small>수정 이력 · 원본 경로 · 저작권 및 사용 범위</small></button>
+      <dialog ref={zoom}><button className="pill" onClick={()=>zoom.current?.close()}>닫기</button>{visual(current)}</dialog>
+    </div>}
+    <div><h2>{current?"비슷한 디자인":only?"내 스크랩":words.length?"검색 결과":"최근 디자인"}</h2>
+      {!results.length&&<p>{current?"관련 디자인이 없습니다.":only?"조건에 맞는 스크랩이 없습니다.":"검색어를 바꿔 보세요."}</p>}
+      <div className="tiles">{results.map(a=><div className="tile" key={a.id}>
+        <button className="artwork" aria-label={a.title+" 보기"} onClick={()=>select(a)}>{visual(a)}</button>
+        <div className="caption"><button onClick={()=>select(a)}>{a.title}</button>
+          <button aria-label={a.title+" 스크랩"} aria-pressed={pins.includes(a.id)} onClick={()=>pin(a.id)}>{pins.includes(a.id)?"★":"☆"}</button></div>
+      </div>)}</div>
+    </div></div>
+  </div>
+}
