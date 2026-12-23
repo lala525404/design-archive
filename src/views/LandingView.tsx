@@ -1,6 +1,6 @@
 import { TeamAccountActions, TeamWorkNavigation } from "../components/TeamWorkPanel";
 import React, { useMemo, useState } from "react";
-import { ChevronRight, FolderOpen, Menu, Plus, Search, WandSparkles } from "lucide-react";
+import { ChevronRight, FolderOpen, Menu, Plus, WandSparkles } from "lucide-react";
 import { DesignAsset } from "../types";
 import { DesignThumbnail } from "../components/DesignThumbnail";
 import { serviceName } from "../lib/taxonomy";
@@ -22,7 +22,7 @@ interface Props {
 
 /**
  * 첫 화면: 폴더 하나.
- * 뒤에는 최근 작업 썸네일이 꽂혀 있고, 앞쪽 반투명 포켓에는 최근 등록 목록과 검색창.
+ * 뒤에는 최근 작업 썸네일이 꽂혀 있고, 앞쪽 반투명 포켓에는 최근 등록 목록.
  */
 export function LandingView({
   assets,
@@ -36,7 +36,6 @@ export function LandingView({
   onOpenSecondaryDesign,
   serviceLocked = false, deferToRouter = false,
 }: Props) {
-  const [query, setQuery] = useState("");
   const owner = React.useContext(TeamWorkNavigation)?.owner ?? "guest";
   const feed = React.useRef<HTMLElement>(null);
   const [generation, resetFeed] = useState(0);
@@ -80,7 +79,7 @@ export function LandingView({
   }, [recent]);
 
   return (
-    <main><div className="landing2" style={{minHeight:0,paddingBottom:26}}>
+    <main><div className="landing2 archive-intro">
       <div className="landing2-top-actions">
         {onOpenTeamWork && <TeamAccountActions onOpen={onOpenTeamWork}/>}
         <button type="button" className="landing2-menu" onClick={() => useService(onOpenMenu)} aria-label="전체 메뉴 열기">
@@ -88,7 +87,27 @@ export function LandingView({
         </button>
       </div>
 
-      <section style={{maxWidth:520}} className="hero" aria-label="디자인 자산 검색">
+      <style>{`
+        .landing2.archive-intro{min-height:0;padding:54px 3vw 28px}
+        .archive-heading{width:100%;max-width:1100px;display:grid;grid-template-columns:minmax(0, 41%) minmax(0,1fr);gap:clamp(36px,5vw,84px);align-items:center}
+        .archive-heading .hero-title{margin:0;text-align:left;font-size:clamp(36px,4.2vw,60px);line-height:1.16}
+        .archive-heading .hero-actions{justify-content:flex-start;gap:8px;margin-top:22px}
+        .archive-heading .hero-pill{padding:0 15px;white-space:nowrap}
+        .archive-heading .hero-first{margin-top:14px}
+        @media(max-width:1080px){
+          .archive-heading .hero-actions{display:grid;grid-template-columns:repeat(2,max-content)}
+          .archive-heading .hero-pill{justify-content:center}
+        }
+        @media(max-width:760px){
+          .landing2.archive-intro{padding:68px 16px 20px}
+          .archive-heading{max-width:420px;grid-template-columns:100%;gap:20px}
+          .archive-heading .hero-title{font-size:clamp(26px,8vw,36px)}
+          .archive-heading .hero-actions{margin-top:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+          .archive-heading .hero-pill{padding:0 4px;font-size:13px;height:39px}
+        }
+      `}</style>
+      <section className="archive-heading" aria-label="디자인 자산 검색">
+        <div className="hero">
         <div className="folder">
           <div className="folder-back" aria-hidden="true">
             <span className="folder-back-tab" />
@@ -125,30 +144,13 @@ export function LandingView({
                 ))}
               </ul>
 
-              <form
-                className="folder-search"
-                role="search"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  useService(() => explore(query.trim()));
-                }}
-              >
-                <input
-                  value={serviceLocked ? "" : query}
-                  readOnly={serviceLocked}
-                  onClick={serviceLocked ? () => useService(()=>onSearch("")) : undefined}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={serviceLocked ? "로그인 후 아카이브 검색" : "프로젝트, 작업 유형, 디자이너로 검색"}
-                  aria-label="디자인 자산 검색"
-                />
-                <button type="submit" className="folder-search-go" aria-label="검색">
-                  <Search size={22} strokeWidth={2.2} />
-                </button>
-              </form>
+              
             </div>
           </div>
         </div>
 
+        </div>
+        <div className="archive-intro-copy">
         <h1 className="hero-title">디자인 자산 아카이브</h1>
 
         <div className="hero-actions">
@@ -180,6 +182,7 @@ export function LandingView({
           처음이신가요? <b>역할별 사용 가이드</b>
           <ChevronRight size={14} strokeWidth={2.4} />
         </button>
+        </div>
       </section>
       </div>
       <section ref={feed} aria-label="디자인 둘러보기">
