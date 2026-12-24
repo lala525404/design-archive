@@ -330,14 +330,19 @@ function Discovery({folderPick,items,owner,locked,term,setTerm,open,advanced}:{
     .discover .caption button:first-child{text-align:left}
     .discover .caption button:last-child{color:#191919;padding:6px}.discover .caption button[aria-pressed=true]{color:#076bdb}
     .discover .pair{display:grid;grid-template-columns:53% 1fr;gap:24px;align-items:start}
-    .discover .panel{min-width:0} @media(max-width:950px){.discover .pair{display:flex!important;flex-direction:column}.discover .panel{display:contents}.discover .pair>div{width:100%}.discover .panel>.more{order:3;width:100%}.discover .filelink{margin-top:0}}.discover .more{margin-top:22px}.discover .pair .tiles{columns:2}@media(min-width:1450px){.discover .pair .tiles{columns:3}}
+    .discover .panel{min-width:0} @media(max-width:950px){.discover .pair{display:flex!important;flex-direction:column}.discover .panel{display:contents}.discover .pair>div{width:100%}.discover .panel>.more{order:3;width:100%}}.discover .more{margin-top:22px}.discover .pair .tiles{columns:2}@media(min-width:1450px){.discover .pair .tiles{columns:3}}
     .discover .info{width:100%;display:grid;grid-template-columns:55% 1fr;border:1px solid #ddd;border-radius:16px;max-height:calc(100dvh - 202px);overflow:auto}
     .discover .info .artwork{align-self:start;max-height:none}
-    .discover .meta{padding:20px;line-height:1.7}
+    .discover .meta{padding:20px;line-height:1.7;min-width:0;display:flex;flex-direction:column}
+    .discover .meta-body{flex:1}
     .discover h2{font-size:21px;font-weight:700;margin-bottom:12px}
     .discover .meta button{margin:5px 5px 6px 0}
-    .discover .filelink{margin-top:12px;width:100%;background:#eef5ff;color:#075abb;padding:17px 20px;border-radius:15px;text-align:left;font-weight:bold}
-    .discover .filelink small{display:block;font-weight:400;margin-top:4px}
+    .discover .meta .file-action{position:sticky;bottom:0;background:white;padding-top:16px}
+    .discover .meta .filelink{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:0;padding:10px 14px;border-radius:24px;background:#0667d6;color:white;font-size:15px;font-weight:700;cursor:pointer}
+    .discover .meta .filelink:hover{background:#0454b4}
+    .discover .meta .filelink:active{background:#003f91}
+    .discover .meta .filelink:focus-visible{outline:3px solid #81baff;outline-offset:3px}
+    @media(max-width:950px){.discover .meta .file-action{position:static}}
     .discover dialog{margin:auto;border:0;border-radius:16px;width:min(860px,95vw);max-height:92dvh}
     .discover dialog::backdrop{background:#000a}
     @media(max-width:950px){.discover .pair{display:block}.discover .panel{position:static;margin-bottom:20px}.discover .info{max-height:none}.discover .tools{position:static}.discover .tiles{columns:2}}
@@ -356,16 +361,21 @@ function Discovery({folderPick,items,owner,locked,term,setTerm,open,advanced}:{
     {current&&<div className="panel">
       <div className="info">
         <button className="artwork" aria-label="이미지 확대" onClick={()=>zoom.current?.showModal()}>{visual(current)}</button>
-        <div className="meta"><h2>{current.title}</h2>
+        <div className="meta"><div className="meta-body"><h2>{current.title}</h2>
           <p>{serviceName(current.service)} · {current.year} · {current.type}</p>
           <p>{current.designer} · {current.version}</p>
           {current.hashtags.map(t=><button key={t} className="pill" onClick={()=>browse(t)}>#{t.replace(/^#/,"")}</button>)}
           <hr style={{margin:"16px 0"}}/>
           <button className="pill" aria-pressed={pins.includes(current.id)} onClick={()=>pin(current.id)}>{pins.includes(current.id)?"저장됨":"스크랩"}</button>
           {current.filePath&&<><button className="pill" onClick={async()=>{try{await navigator.clipboard.writeText(current.filePath);say("경로를 복사했습니다.")}catch{window.prompt("경로 복사",current.filePath)}}}>경로 복사</button><p>{current.filePath}</p></>}
+          </div>
+          <div className="file-action">
+            <button type="button" className="filelink" title="수정 이력 · 원본 경로 · 저작권 및 사용 범위" onClick={()=>openFile(current.id)}>
+              파일 자세히 보기 <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
-      <button className="filelink" onClick={()=>openFile(current.id)}>파일 자세히 보기 →<small>수정 이력 · 원본 경로 · 저작권 및 사용 범위</small></button>
       {more.length>0&&<div className="more"><h2>다른 디자인 둘러보기</h2>{tiles(more.slice(0,split))}</div>}
       <dialog ref={zoom}><button className="pill" onClick={()=>zoom.current?.close()}>닫기</button>{visual(current)}</dialog>
     </div>}
