@@ -38,6 +38,7 @@ export function LandingView({
 }: Props) {
   const owner = React.useContext(TeamWorkNavigation)?.owner ?? "guest";
   const [term,setTerm]=useState("");
+  const [compact,setCompact]=useState(false);
   const [folderPick,pickFolder]=useState<DesignAsset|null>(null);
   const useService = (action: () => void) => {
     if (serviceLocked && !deferToRouter) onOpenTeamWork?.();
@@ -73,7 +74,7 @@ export function LandingView({
   }, [recent]);
 
   return (
-    <main><div className="landing2 archive-intro">
+    <main><div className="landing2 archive-intro" style={compact?{display:"none"}:undefined}>
       <div className="landing2-top-actions">
         {onOpenTeamWork && <TeamAccountActions onOpen={onOpenTeamWork}/>}
         <button type="button" className="landing2-menu" onClick={() => useService(onOpenMenu)} aria-label="전체 메뉴 열기">
@@ -174,7 +175,7 @@ export function LandingView({
       </section>
       </div>
       <section aria-label="디자인 둘러보기">
-        <Discovery key={serviceLocked?"public":owner} folderPick={folderPick} items={recent} owner={serviceLocked?"public":owner} locked={serviceLocked} term={term} setTerm={setTerm} open={onSelectAsset} advanced={onSearch}/>
+        <Discovery compact={compact} setCompact={setCompact} menu={onOpenMenu} key={serviceLocked?"public":owner} folderPick={folderPick} items={recent} owner={serviceLocked?"public":owner} locked={serviceLocked} term={term} setTerm={setTerm} open={onSelectAsset} advanced={onSearch}/>
       </section>
     </main>
   );
@@ -236,7 +237,8 @@ function affinity(a:DesignAsset,b:DesignAsset){
     + a.hashtags.filter(t=>b.hashtags.includes(t)).length*3 + Number(!x && !y && !!a.accentColor && a.accentColor===b.accentColor);
 }
 
-function Discovery({folderPick,items,owner,locked,term,setTerm,open,advanced}:{
+function Discovery({compact,setCompact,menu,folderPick,items,owner,locked,term,setTerm,open,advanced}:{
+  compact:boolean;setCompact:(v:boolean)=>void;menu:()=>void;
   folderPick:DesignAsset|null;items:DesignAsset[];owner:string;locked:boolean;term:string;setTerm:(v:string)=>void;open:Props["onSelectAsset"];advanced:Props["onSearch"]
 }){
   const key="archive:pins:"+owner;
@@ -252,7 +254,7 @@ function Discovery({folderPick,items,owner,locked,term,setTerm,open,advanced}:{
   React.useLayoutEffect(()=>{
     const saved=history.state?.archiveFeed;
     if(saved?.key===key&&!locked){
-      setTerm(saved.term);filter(saved.only);visit(saved.stack);offset.current=saved.offset;
+      setCompact(true);setTerm(saved.term);filter(saved.only);visit(saved.stack);offset.current=saved.offset;
       const state={...history.state};delete state.archiveFeed;history.replaceState(state,"");
     }
   },[key,locked,setTerm]);
@@ -270,17 +272,26 @@ function Discovery({folderPick,items,owner,locked,term,setTerm,open,advanced}:{
     const el=bar.current?.parentElement;
     requestAnimationFrame(()=>el?.scrollIntoView({block:"start"}));
   }
+  function home(){
+    visit([]);filter(false);setTerm("");say("");setCompact(false);
+    requestAnimationFrame(()=>window.scrollTo(0,0));
+  }
+  const topics=useMemo(()=>Array.from(new Set([
+    "겨울","연말","프로모션","배너","포스터","카드뉴스","상세페이지","IT",
+    ...items.flatMap(a=>a.hashtags.map(t=>t.replace(/^#/,"")))
+  ])).filter(t=>t&&!/^\d+$/.test(t)&&items.some(a=>matches(a,[t.toLowerCase()]))).slice(0,11),[items]);
   function browse(q:string,saved=false){
     visit([]);filter(saved);setTerm(q);say("");focusFeed()
   }
   function select(a:DesignAsset){
 
-    if(!current)offset.current=window.scrollY;
+    if(!current)offset.current=Math.max(0,-(bar.current?.parentElement?.getBoundingClientRect().top??0));
+    setCompact(true);
     visit([...stack,a.id]);say("");focusFeed()
   }
   React.useEffect(()=>{
     if(folderPick && items.some(a=>a.id===folderPick.id)){
-      offset.current=window.scrollY;visit([folderPick.id]);say("");focusFeed()
+      offset.current=0;setCompact(true);visit([folderPick.id]);say("");focusFeed()
     }
   },[folderPick]);
   function leave(all=false){
@@ -318,6 +329,21 @@ function Discovery({folderPick,items,owner,locked,term,setTerm,open,advanced}:{
     .discover{padding:0 3vw 60px;max-width:1900px;margin:auto;overflow-wrap:anywhere}
     .discover button{cursor:pointer}
     .discover .tools{position:sticky;top:0;z-index:12;background:white;padding:14px 0;box-shadow:0 -1px #eee;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .discover .tools.compact-tools{position:sticky;gap:12px;padding:12px 0;border-bottom:1px solid #eee;margin-bottom:16px}
+    .discover .feed-home,.discover .feed-menu{display:flex;align-items:center;gap:10px;font-weight:750;font-size:18px;letter-spacing:-.05em;white-space:nowrap}
+    .discover .feed-menu{padding:8px;border-radius:50%}
+    .discover .feed-menu:hover{background:#f3f5f8}
+    .discover .feed-tags{flex:0 0 100%;display:flex;gap:8px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}
+    .discover .feed-tags button{flex-shrink:0}
+    .discover .compact-tools .feed-tags button[aria-pressed=true]{background:#17191f}
+    @media(max-width:720px){
+      .discover .tools.compact-tools{gap:8px}
+      .discover .compact-tools .feed-home{margin-right:auto;font-size:15px;gap:5px}
+      .discover .compact-tools input{order:1;flex-basis:100%}
+      .discover .feed-tags{order:2}
+      .discover .compact-tools .pill{font-size:13px;padding:8px 11px}
+      .discover .feed-menu{padding:4px}
+    }
     .discover .tools input{background:#f3f5f8;border-radius:24px;padding:12px 20px;min-width:160px;flex:1}
     .discover .pill{border-radius:22px;background:#f3f5f8;padding:10px 15px;font-size:14px;font-weight:600}
     .discover .pill:hover,.discover .pill[aria-pressed=true]{color:white;background:#076bdb}
@@ -348,13 +374,25 @@ function Discovery({folderPick,items,owner,locked,term,setTerm,open,advanced}:{
     @media(max-width:950px){.discover .pair{display:block}.discover .panel{position:static;margin-bottom:20px}.discover .info{max-height:none}.discover .tools{position:static}.discover .tiles{columns:2}}
     @media(max-width:600px){.discover .info{display:block}.discover .tools input{flex-basis:100%}.discover .tiles{column-gap:10px}}
     `}</style>
-    <div className="tools" ref={bar}>
-      {current&&<button className="pill" onClick={()=>leave()}>← 이전</button>}
-      {current&&<button onClick={()=>leave(true)}>목록으로</button>}
+    <div className={compact?"tools compact-tools":"tools"} ref={bar}>
+      {compact&&<button type="button" className="feed-home" title="메인으로" onClick={home}>
+        <svg width="27" height="27" viewBox="0 0 30 30" aria-hidden="true" fill="#0868ee">
+          <g transform="rotate(-10 15 15)">{[2,16].map(x=>[2,16].map(y=><rect key={x+"-"+y} x={x} y={y} width="12" height="12" rx="3.5"/>))}</g>
+        </svg>디자인 자산 아카이브
+      </button>}
       <input type="search" aria-label="피드 검색" placeholder="프로젝트, 유형, 디자이너, 태그 검색" value={term} onChange={e=>browse(e.target.value,only)}/>
-      <button className="pill" onClick={()=>browse("")}>전체</button>
+      {!compact&&<button className="pill" onClick={()=>browse("")}>전체</button>}
       <button className="pill" aria-pressed={only} onClick={()=>locked?advanced(""):browse("",!only)}>내 스크랩</button>
-      <button className="pill" onClick={()=>advanced(term)}>상세 검색 ↗</button>
+      {!compact&&<button className="pill" onClick={()=>advanced(term)}>상세 검색 ↗</button>}
+      {compact&&<>
+        <button type="button" className="feed-menu" aria-label="전체 메뉴 열기" onClick={menu}><Menu size={23}/></button>
+        <div className="feed-tags">
+          {current&&<><button className="pill" onClick={()=>leave()}>← 이전</button>
+          <button className="pill" onClick={()=>leave(true)}>목록으로</button></>}
+          {["",...topics].map(t=><button key={t} className="pill" aria-pressed={!only&&term===t} onClick={()=>browse(t)}>{t||"전체"}</button>)}
+          <button className="pill" onClick={()=>advanced(term)}>상세 검색 ↗</button>
+        </div>
+      </>}
     </div>
     <div role="status">{notice}</div>
     <div className={current?"pair":""}>
